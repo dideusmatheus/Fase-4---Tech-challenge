@@ -186,7 +186,11 @@ class VideoConfig:
     max_pause_seconds: float = 8.0  # pausa maior que isso vira desvio
     pause_tolerance_deg: float = 6.0  # variação máxima do ângulo para considerar o joelho parado
     min_pause_seconds: float = 2.0  # parado por pelo menos isso conta como pausa
-    max_angular_velocity_deg_s: float = 150.0  # acima disso o movimento é considerado brusco
+    # Repetições normais do vídeo chegam a ~195 graus/s; acima de 220 é movimento brusco.
+    max_angular_velocity_deg_s: float = 220.0
+    extension_tolerance_deg: float = 10.0  # folga abaixo da extensão alvo antes de apontar desvio
+    static_extension_tolerance_deg: float = 15.0  # exercício estático: queda tolerada na extensão
+    static_break_seconds: float = 2.0  # tempo abaixo da tolerância para considerar que perdeu a posição
     fatigue_amplitude_drop: float = 0.20  # queda de amplitude entre primeiras e últimas repetições
     min_reps_for_fatigue: int = 3
     # YOLOv8 (objetos e área crítica)
