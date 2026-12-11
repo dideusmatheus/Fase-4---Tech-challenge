@@ -5,6 +5,7 @@ Todos os "números mágicos" ficam aqui para ajustar o comportamento sem tocar n
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -23,10 +24,15 @@ class PathsConfig:
     data_dir: Path = PROJECT_ROOT / "data"
     output_dir: Path = PROJECT_ROOT / "outputs" / "etapa3"
     video_output_dir: Path = PROJECT_ROOT / "outputs" / "etapa1"
+    audio_output_dir: Path = PROJECT_ROOT / "outputs" / "etapa2"
 
     @property
     def videos_dir(self) -> Path:
         return self.data_dir / "videos"
+
+    @property
+    def audio_dir(self) -> Path:
+        return self.data_dir / "audio"
 
     @property
     def models_dir(self) -> Path:
@@ -207,6 +213,59 @@ class VideoConfig:
     patient_missing_seconds: float = 3.0  # paciente fora de cena por mais que isso vira desvio
 
 
+# --------------------------------------------------------------------------- áudio
+@dataclass(frozen=True)
+class AudioConfig:
+    speech_provider: str = "aws"
+    nlp_provider: str = "aws"
+    region: str = "us-east-1"
+    bucket: str = ""
+    language: str = "pt-BR"
+    use_medical: bool = False
+    use_nlp: bool = True
+    cloud_enabled: bool = True
+    min_cloud_seconds: float = 30.0
+    vocabulary_name: str | None = None
+    whisper_model: str = "small"
+    timeout_s: float = 300.0
+    poll_interval_s: float = 1.0
+    patient_id: int = 9_000_002
+    recording_start: pd.Timestamp = pd.Timestamp("2026-01-15 11:00:00")
+    frame_seconds: float = 0.03
+    silence_rms: float = 0.008
+    low_energy_rms: float = 0.018
+    fatigue_pause_ratio: float = 0.35
+    fatigue_pause_seconds: float = 0.8
+    fatigue_voiced_ratio: float = 0.45
+    respiratory_pause_rate: float = 0.8
+    respiratory_pause_ratio: float = 0.25
+    minimum_quality_seconds: float = 1.0
+
+    @classmethod
+    def from_env(cls) -> AudioConfig:
+        def boolean(name: str, default: bool) -> bool:
+            value = os.getenv(name)
+            if value is None:
+                return default
+            return value.strip().lower() in {"1", "true", "yes", "on"}
+
+        return cls(
+            speech_provider=os.getenv("AUDIO_PROVIDER_SPEECH", "aws"),
+            nlp_provider=os.getenv("AUDIO_PROVIDER_NLP", "aws"),
+            region=os.getenv("AUDIO_REGION", "us-east-1"),
+            bucket=os.getenv("AUDIO_BUCKET", ""),
+            language=os.getenv("AUDIO_LANGUAGE", "pt-BR"),
+            use_medical=boolean("AUDIO_USE_MEDICAL", False),
+            use_nlp=boolean("AUDIO_USE_NLP", True),
+            cloud_enabled=boolean("AUDIO_CLOUD_ENABLED", True),
+            min_cloud_seconds=float(os.getenv("AUDIO_MIN_CLOUD_SECONDS", "30")),
+            vocabulary_name=os.getenv("AUDIO_VOCABULARY_NAME") or None,
+            whisper_model=os.getenv("AUDIO_WHISPER_MODEL", "small"),
+            timeout_s=float(os.getenv("AUDIO_TIMEOUT_SECONDS", "300")),
+            poll_interval_s=float(os.getenv("AUDIO_POLL_INTERVAL_SECONDS", "1")),
+        )
+
+
 # ------------------------------------------------------------------------ alertas
 @dataclass(frozen=True)
 class AlertConfig:
@@ -236,4 +295,5 @@ class Settings:
     prescriptions: PrescriptionConfig = field(default_factory=PrescriptionConfig)
     movement: MovementConfig = field(default_factory=MovementConfig)
     video: VideoConfig = field(default_factory=VideoConfig)
+    audio: AudioConfig = field(default_factory=AudioConfig)
     alerts: AlertConfig = field(default_factory=AlertConfig)

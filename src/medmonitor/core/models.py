@@ -17,6 +17,14 @@ class Modality(str, Enum):
     AUDIO = "audio"  # etapa 2
 
 
+class AudioEventKind(str, Enum):
+    VOCAL_FATIGUE = "vocal_fatigue"
+    RESPIRATORY_DISCOMFORT = "respiratory_discomfort"
+    CRITICAL_TERM = "critical_term"
+    NEGATIVE_SENTIMENT = "negative_sentiment"
+    LOW_AUDIO_QUALITY = "low_audio_quality"
+
+
 class Severity(IntEnum):
     LOW = 1
     MEDIUM = 2
