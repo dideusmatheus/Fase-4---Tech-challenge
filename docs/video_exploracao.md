@@ -44,7 +44,7 @@ Observações:
 ## Áudio
 
 Há fala em boa parte do vídeo, com pausas. Os maiores silêncios (acima de 5 s) ocorrem aproximadamente em
-1:41 - 1:57, 2:16 - 2:21 e 2:41 - 2:53. Isso foi medido com o ffmpeg (`silencedetect`, -38 dB).
+1:41 - 1:57 (16 s), 2:16 - 2:25 (9 s), 2:41 - 2:53 (12 s) e 3:05 - 3:11 (6 s). Isso foi medido com o ffmpeg (`silencedetect`, -38 dB).
 
 ## Decisões para a análise
 
