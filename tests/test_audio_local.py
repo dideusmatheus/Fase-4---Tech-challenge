@@ -28,7 +28,7 @@ def test_critical_terms_match_case_and_accents_with_original_positions():
 
 
 def test_local_lexicon_detects_terms_and_sentiment():
-    result = LocalLexicon(AudioConfig()).analyze("Estou com muita dor e medo", "pt")
+    result = LocalLexicon(AudioConfig()).analyze("Estou com muita dor, medo e cansaço", "pt")
     assert result.sentiment == "NEGATIVE"
     assert result.key_phrases == ("dor",)
     assert result.provider == "local_lexicon"

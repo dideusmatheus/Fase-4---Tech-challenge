@@ -42,6 +42,12 @@ def test_audio_configuration_and_domain_defaults(monkeypatch, tmp_path):
     assert AudioEventKind.RESPIRATORY_DISCOMFORT.value == "respiratory_discomfort"
 
 
+def test_audio_configuration_rejects_malformed_boolean(monkeypatch):
+    monkeypatch.setenv("AUDIO_CLOUD_ENABLED", "sometimes")
+    with pytest.raises(ValueError, match="AUDIO_CLOUD_ENABLED"):
+        AudioConfig.from_env()
+
+
 @pytest.mark.parametrize(
     ("builder", "name"),
     [

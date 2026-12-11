@@ -41,6 +41,7 @@ dist/
 # Segredos (chaves Azure)
 .env
 .env.*
+!.env.example
 *.key
 
 # Editor / SO

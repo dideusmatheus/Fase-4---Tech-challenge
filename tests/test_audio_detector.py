@@ -86,6 +86,8 @@ def test_detector_blocks_cloud_for_short_audio_and_keeps_local_lexicon():
     assert speech.calls == []
     assert nlp.calls == []
     assert result.transcript is None
+    assert result.speech_provider == "não utilizado"
+    assert result.nlp_provider == "não utilizado"
     assert result.audio_sent_to_cloud is False
     assert result.privacy_message == "processamento 100% local"
 

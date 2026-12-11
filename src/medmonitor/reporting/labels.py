@@ -9,6 +9,11 @@ KIND_LABELS: dict[str, str] = {
     "prolonged_immobility": "Longo período sem reposicionamento",
     "mobility_regression": "Queda de mobilidade (escala JH-HLM)",
     "movement_burst": "Movimentação intensa (possível agitação)",
+    "vocal_fatigue": "Padrão vocal possivelmente compatível com cansaço",
+    "respiratory_discomfort": "Padrão vocal possivelmente compatível com desconforto respiratório",
+    "critical_term": "Termo clínico crítico na transcrição",
+    "negative_sentiment": "Sentimento negativo na transcrição",
+    "low_audio_quality": "Qualidade de áudio insuficiente",
 }
 
 

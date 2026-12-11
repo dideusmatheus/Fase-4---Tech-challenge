@@ -11,6 +11,7 @@ ultralytics>=8.3
 
 # Etapa 2 - Análise local de áudio
 soundfile>=0.12
+python-dotenv>=1.0
 
 # Testes
 pytest>=8.0

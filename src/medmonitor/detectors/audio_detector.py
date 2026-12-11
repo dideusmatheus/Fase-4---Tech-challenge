@@ -52,19 +52,19 @@ class AudioDetector(AnomalyDetector):
         text_sent_to_cloud = False
 
         if self.stt is not None:
-            speech_provider = self.stt.name
             stt_is_local = _is_local_provider(self.stt.name)
             if stt_is_local or cloud_eligible:
                 transcript = self.stt.transcribe(path, self.settings.language)
+                speech_provider = self.stt.name
                 audio_sent_to_cloud = not stt_is_local
 
         text = transcript.text if transcript else ""
         terms = find_critical_terms(text) if text else []
         if self.nlp is not None and self.settings.use_nlp and text:
-            nlp_provider = self.nlp.name
             nlp_is_local = _is_local_provider(self.nlp.name)
             if nlp_is_local or cloud_eligible:
                 insights = self.nlp.analyze(text, _language_code(self.settings.language))
+                nlp_provider = self.nlp.name
                 text_sent_to_cloud = not nlp_is_local
 
         candidates = evaluate_vocal_features(features, self.settings)

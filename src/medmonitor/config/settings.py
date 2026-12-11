@@ -250,7 +250,16 @@ class AudioConfig:
             value = os.getenv(name)
             if value is None:
                 return default
-            return value.strip().lower() in {"1", "true", "yes", "on"}
+            normalized = value.strip().lower()
+            if normalized in {"1", "true", "yes", "on"}:
+                return True
+            if normalized in {"0", "false", "no", "off"}:
+                return False
+            raise ValueError(f"{name} deve ser um valor booleano (true/false).")
+
+        def number(name: str, default: float) -> float:
+            value = os.getenv(name)
+            return default if value is None else float(value)
 
         return cls(
             speech_provider=os.getenv("AUDIO_PROVIDER_SPEECH", "aws"),
@@ -261,11 +270,23 @@ class AudioConfig:
             use_medical=boolean("AUDIO_USE_MEDICAL", False),
             use_nlp=boolean("AUDIO_USE_NLP", True),
             cloud_enabled=boolean("AUDIO_CLOUD_ENABLED", True),
-            min_cloud_seconds=float(os.getenv("AUDIO_MIN_CLOUD_SECONDS", "30")),
+            min_cloud_seconds=number("AUDIO_MIN_CLOUD_SECONDS", 30.0),
             vocabulary_name=os.getenv("AUDIO_VOCABULARY_NAME") or None,
             whisper_model=os.getenv("AUDIO_WHISPER_MODEL", "small"),
-            timeout_s=float(os.getenv("AUDIO_TIMEOUT_SECONDS", "300")),
-            poll_interval_s=float(os.getenv("AUDIO_POLL_INTERVAL_SECONDS", "1")),
+            timeout_s=number("AUDIO_TIMEOUT_SECONDS", 300.0),
+            poll_interval_s=number("AUDIO_POLL_INTERVAL_SECONDS", 1.0),
+            frame_seconds=number("AUDIO_FRAME_SECONDS", 0.03),
+            silence_rms=number("AUDIO_SILENCE_RMS", 0.008),
+            low_energy_rms=number("AUDIO_LOW_ENERGY_RMS", 0.018),
+            fatigue_pause_ratio=number("AUDIO_FATIGUE_PAUSE_RATIO", 0.35),
+            fatigue_pause_seconds=number("AUDIO_FATIGUE_PAUSE_SECONDS", 0.8),
+            fatigue_voiced_ratio=number("AUDIO_FATIGUE_VOICED_RATIO", 0.45),
+            fatigue_f0_variability=number("AUDIO_FATIGUE_F0_VARIABILITY", 0.18),
+            fatigue_speech_rate=number("AUDIO_FATIGUE_SPEECH_RATE", 90.0),
+            respiratory_pause_rate=number("AUDIO_RESPIRATORY_PAUSE_RATE", 12.0),
+            respiratory_pause_ratio=number("AUDIO_RESPIRATORY_PAUSE_RATIO", 0.25),
+            respiratory_shimmer_percent=number("AUDIO_RESPIRATORY_SHIMMER_PERCENT", 12.0),
+            minimum_quality_seconds=number("AUDIO_MINIMUM_QUALITY_SECONDS", 1.0),
         )
 
 
