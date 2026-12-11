@@ -14,7 +14,7 @@ from medmonitor.alerts.engine import AlertBuildResult, AlertEngine
 from medmonitor.config.settings import Settings
 from medmonitor.core.formatting import SEVERITY_ICON, fmt
 from medmonitor.core.models import AnomalyEvent, Severity
-from medmonitor.pipelines.console import StageTracker, banner, relative, row
+from medmonitor.pipelines.console import StageTracker, banner, quiet_native_stderr, relative, row
 from medmonitor.video.angles import build_angle_series, choose_side
 from medmonitor.video.annotate import write_annotated_video
 from medmonitor.video.deviations import Deviation, evaluate_exercise, evaluate_scene
@@ -70,7 +70,9 @@ class VideoAnalysisPipeline:
         poses_by_exercise = {}
         with self._stages.stage("🦴", "POSE", f"Localiza quadril, joelho e tornozelo (1 a cada {cfg.frame_stride} quadros)"):
             print("   🦴 Estimando a pose em cada exercício...")
-            with PoseEstimator(pose_model, cfg.min_visibility, cfg.min_brightness, cfg.out_of_frame_margin) as estimator:
+            with quiet_native_stderr(), PoseEstimator(
+                pose_model, cfg.min_visibility, cfg.min_brightness, cfg.out_of_frame_margin
+            ) as estimator:
                 for spec in cfg.exercises:
                     frames = iter_frames(video_path, spec.start_s, spec.end_s, cfg.frame_stride)
                     poses_by_exercise[spec.key] = list(estimator.estimate_all(frames))

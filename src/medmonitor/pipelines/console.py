@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -22,6 +24,25 @@ def relative(path: Path) -> str:
 
 def row(label: str, value: str, width: int = COLUMN) -> None:
     print(f"   {label:<{width}}{value}")
+
+
+@contextmanager
+def quiet_native_stderr() -> Iterator[None]:
+    """Descarta o stderr do processo (nível do sistema) enquanto bibliotecas nativas imprimem logs.
+
+    MediaPipe/LiteRT escrevem direto no descritor 2, sem passar pelo `sys.stderr`; variáveis de
+    ambiente não os silenciam. Erros do Python são mostrados normalmente ao sair do bloco.
+    """
+    sys.stderr.flush()
+    saved = os.dup(2)
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(devnull, 2)
+        yield
+    finally:
+        os.dup2(saved, 2)
+        os.close(saved)
+        os.close(devnull)
 
 
 def banner(title: str, subtitle: str = "") -> None:
