@@ -14,17 +14,27 @@ dist/
 .mypy_cache/
 .ipynb_checkpoints/
 
-# Dados e saídas geradas (o pipeline baixa o dataset sozinho)
-/data/
+# Dados e saídas geradas. Versionados por decisão do autor: o MIMIC-IV Demo extraído, o vídeo
+# analisado e o vídeo anotado (docs/demo). Todo o resto de data/ (zip, modelos) é baixado sozinho.
+/data/*
+!/data/raw/
+/data/raw/*
+!/data/raw/mimic-iv-clinical-database-demo-2.2/
+!/data/videos/
+/data/videos/*
+!/data/videos/exercicio.mp4
+!/data/videos/exercicio_info.txt
 /outputs/
 
-# Pesos de modelos e mídia pesada (etapas 2 e 3: YOLOv8, vídeos, áudios)
+# Pesos de modelos e mídia pesada (YOLOv8, vídeos, áudios), exceto as exceções abaixo
 *.pt
 *.pth
 *.onnx
 *.mp4
 *.avi
 *.mov
+!/data/videos/exercicio.mp4
+!/docs/demo/exercicio_anotado.mp4
 *.wav
 *.mp3
 
