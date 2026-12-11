@@ -1,6 +1,6 @@
 """Movimentação: `[subject_id, hadm_id, stay_id, time, kind, level]`.
 
-Este é o esquema de entrada do detector de movimentação. Na etapa 2, a análise de
+Este é o esquema de entrada do detector de movimentação. Na etapa 1, a análise de
 vídeo (pose) deve produzir o mesmo esquema para reaproveitar o detector.
 
   kind = "reposition" -> mudança de decúbito/posição (level = NaN)

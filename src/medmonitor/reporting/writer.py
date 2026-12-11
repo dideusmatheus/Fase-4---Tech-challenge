@@ -1,4 +1,4 @@
-"""Artefatos de saída: anomalies.csv, summary.json e relatorio_etapa1.md."""
+"""Artefatos de saída: anomalies.csv, summary.json e relatorio_etapa3.md."""
 
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def write_outputs(
     summary_path = output_dir / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    report_path = output_dir / "relatorio_etapa1.md"
+    report_path = output_dir / "relatorio_etapa3.md"
     report_path.write_text(_render_markdown(summary, result, plot_files), encoding="utf-8")
     return {"anomalies": csv_path, "summary": summary_path, "report": report_path}
 
@@ -110,7 +110,7 @@ def _render_markdown(
     data = summary["data"]
     plots = "\n".join(f"![{p.stem}](plots/{p.name})" for p in plot_files) or "_(sem gráficos)_"
 
-    return f"""# Relatório técnico - Etapa 1: Detecção de Anomalias
+    return f"""# Relatório técnico - Etapa 3: Detecção de Anomalias
 
 Gerado em {summary['generated_at']} a partir do MIMIC-IV Clinical Database Demo 2.2.
 
@@ -145,7 +145,7 @@ Gerado em {summary['generated_at']} a partir do MIMIC-IV Clinical Database Demo 
 ## 6. Limitações
 - O demo tem 100 pacientes e os sinais vitais são horários, não ondas contínuas.
 - Os limiares clínicos são genéricos de adultos de UTI e não substituem protocolos institucionais.
-- Movimentação vem de registros de enfermagem (proxy); a etapa 2 trará a medição por vídeo.
+- Movimentação vem de registros de enfermagem (proxy); a etapa 1 trará a medição por vídeo.
 - Reposicionamento ausente significa *ausência de registro*, não prova de imobilidade: o
   paciente pode ter sido movido sem documentação. Por isso o alerta pede verificação.
 - Leituras isoladas e fisiologicamente suspeitas (ex.: SpO2 98 -> 50 -> 100 em 2 h) podem ser

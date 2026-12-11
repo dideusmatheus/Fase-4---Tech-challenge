@@ -13,8 +13,8 @@ class Modality(str, Enum):
     VITALS = "vitals"
     PRESCRIPTION = "prescription"
     MOVEMENT = "movement"
-    VIDEO = "video"  # etapa 2
-    AUDIO = "audio"  # etapa 3
+    VIDEO = "video"  # etapa 1
+    AUDIO = "audio"  # etapa 2
 
 
 class Severity(IntEnum):

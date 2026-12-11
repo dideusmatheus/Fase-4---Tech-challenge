@@ -21,7 +21,7 @@ MIMIC_DEMO_DIRNAME = "mimic-iv-clinical-database-demo-2.2"
 @dataclass(frozen=True)
 class PathsConfig:
     data_dir: Path = PROJECT_ROOT / "data"
-    output_dir: Path = PROJECT_ROOT / "outputs" / "etapa1"
+    output_dir: Path = PROJECT_ROOT / "outputs" / "etapa3"
 
     @property
     def zip_path(self) -> Path:

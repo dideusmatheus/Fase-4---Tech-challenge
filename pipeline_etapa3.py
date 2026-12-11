@@ -1,14 +1,14 @@
-"""Pipeline da Etapa 1 - Detecção de Anomalias.
+"""Pipeline da Etapa 3 - Detecção de Anomalias.
 
 Executa tudo de ponta a ponta (download do dataset, pré-processamento, detecção em
 sinais vitais / prescrições / movimentação, alertas e relatório):
 
-    .venv\\Scripts\\python.exe pipeline_etapa1.py
+    .venv\\Scripts\\python.exe pipeline_etapa3.py
 
 Opções úteis:
     --replay-delay 0.5   simula tempo real: 0,5 s entre alertas
     --no-plots           pula a geração de gráficos
-    --output-dir DIR     muda a pasta de saída (padrão: outputs/etapa1)
+    --output-dir DIR     muda a pasta de saída (padrão: outputs/etapa3)
 """
 
 from __future__ import annotations
@@ -25,9 +25,9 @@ from medmonitor.pipelines.anomaly_pipeline import AnomalyDetectionPipeline  # no
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Etapa 1 - Detecção de Anomalias")
+    parser = argparse.ArgumentParser(description="Etapa 3 - Detecção de Anomalias")
     parser.add_argument("--data-dir", type=Path, help="pasta de dados (padrão: ./data)")
-    parser.add_argument("--output-dir", type=Path, help="pasta de saída (padrão: ./outputs/etapa1)")
+    parser.add_argument("--output-dir", type=Path, help="pasta de saída (padrão: ./outputs/etapa3)")
     parser.add_argument("--replay-delay", type=float, default=0.0, help="segundos entre alertas")
     parser.add_argument("--no-plots", action="store_true", help="não gerar gráficos")
     return parser.parse_args()

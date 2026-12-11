@@ -1,4 +1,4 @@
-"""Orquestra a Etapa 1 (detecção de anomalias) de ponta a ponta."""
+"""Orquestra a Etapa 3 (detecção de anomalias) de ponta a ponta."""
 
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ class AnomalyDetectionPipeline:
         started = time.perf_counter()
         s = self.settings
         print("=" * WIDTH)
-        print(" 🏥 ETAPA 1 - DETECÇÃO DE ANOMALIAS")
+        print(" 🏥 ETAPA 3 - DETECÇÃO DE ANOMALIAS")
         print("    Sinais vitais  |  Prescrições  |  Movimentação do paciente")
         print("=" * WIDTH)
 

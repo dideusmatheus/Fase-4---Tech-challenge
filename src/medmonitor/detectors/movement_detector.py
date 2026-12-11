@@ -1,7 +1,7 @@
 """Detector de padrões de movimentação do paciente durante a internação.
 
 Consome o esquema definido em `preprocessing/movement.py`. Hoje a fonte são os
-registros de enfermagem (proxy); na etapa 2, a análise de vídeo alimenta o mesmo esquema.
+registros de enfermagem (proxy); na etapa 1, a análise de vídeo alimenta o mesmo esquema.
 """
 
 from __future__ import annotations
