@@ -1,0 +1,40 @@
+# Ambiente virtual (recriar com: py -3.12 -m venv .venv && pip install -r requirements.txt)
+.venv/
+venv/
+env/
+
+# Caches e artefatos de build do Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Dados e saídas geradas (o pipeline baixa o dataset sozinho)
+data/
+outputs/
+
+# Pesos de modelos e mídia pesada (etapas 2 e 3: YOLOv8, vídeos, áudios)
+*.pt
+*.pth
+*.onnx
+*.mp4
+*.avi
+*.mov
+*.wav
+*.mp3
+
+# Segredos (chaves Azure)
+.env
+.env.*
+*.key
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
