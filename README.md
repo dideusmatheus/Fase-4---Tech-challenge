@@ -199,7 +199,8 @@ Fase-4---Tech-challenge/
 │       │   ├── objects.py        # YOLOv8: pessoas, objetos e ausência do paciente
 │       │   ├── deviations.py     # regras de desvio por exercício
 │       │   ├── events.py         # desvio -> AnomalyEvent (modalidade video)
-│       │   ├── annotate.py       # vídeo anotado
+│       │   ├── annotate.py       # vídeo anotado e desenhos ao vivo
+│       │   ├── viewer.py         # janela ao vivo (OpenCV)
 │       │   ├── results.py        # ExerciseResult (estrutura compartilhada)
 │       │   └── report.py         # gráfico, JSON, CSV e relatorio_etapa1.md
 │       ├── reporting/
@@ -211,7 +212,7 @@ Fase-4---Tech-challenge/
 │           ├── video_pipeline.py    # orquestra as 8 etapas da Etapa 1
 │           └── console.py           # formatação de terminal compartilhada
 ├── docs/video_exploracao.md      # vídeo escolhido, fonte, trechos e decisões
-├── tests/                        # 63 testes (pytest)
+├── tests/                        # 69 testes (pytest)
 ├── data/                         # dataset, vídeo (videos/) e modelos (models/); ignorado pelo git
 └── outputs/etapa1/, etapa3/      # resultados gerados (ignorado pelo git)
 ```
@@ -250,6 +251,7 @@ Etapa 1 (análise de vídeo):
 
 | Opção | Efeito |
 |---|---|
+| `--no-show` | Não abre a janela ao vivo (por padrão ela mostra a pose, o YOLO e o vídeo anotado; `q` ou `Esc` a fecha sem parar a análise) |
 | `--no-video` | Pula o vídeo anotado (bem mais rápido) |
 | `--video ARQUIVO` | Analisa outro arquivo de `data/videos` (os trechos dos exercícios ficam em `config/settings.py`) |
 | `--replay-delay 0.5` | Simula tempo real, com 0,5 s entre cada alerta |
@@ -422,7 +424,7 @@ Etapa 3, em `outputs/etapa3/` (ignorado pelo git):
 
 ## Testes
 
-63 testes com **pytest**: regras de negócio da Etapa 3 (estatística, faixas clínicas, prescrições, movimentação, motor de
+69 testes com **pytest**: regras de negócio da Etapa 3 (estatística, faixas clínicas, prescrições, movimentação, motor de
 alertas) e da Etapa 1 (leitura do vídeo, ângulos, repetições, pausas, desvios, eventos, anotação, relatório e a cadeia
 completa com poses sintéticas). O teste com o vídeo real é pulado se o vídeo ou o modelo não existirem.
 
