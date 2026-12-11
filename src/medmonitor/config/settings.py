@@ -237,8 +237,11 @@ class AudioConfig:
     fatigue_pause_ratio: float = 0.35
     fatigue_pause_seconds: float = 0.8
     fatigue_voiced_ratio: float = 0.45
-    respiratory_pause_rate: float = 0.8
+    fatigue_f0_variability: float = 0.18
+    fatigue_speech_rate: float = 90.0
+    respiratory_pause_rate: float = 12.0
     respiratory_pause_ratio: float = 0.25
+    respiratory_shimmer_percent: float = 12.0
     minimum_quality_seconds: float = 1.0
 
     @classmethod

@@ -9,5 +9,8 @@ opencv-python>=4.9
 mediapipe>=0.10.14
 ultralytics>=8.3
 
+# Etapa 2 - Análise local de áudio
+soundfile>=0.12
+
 # Testes
 pytest>=8.0
