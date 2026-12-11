@@ -6,6 +6,7 @@ repetições, desvios, alertas, vídeo anotado e relatório):
     .venv\\Scripts\\python.exe pipeline_etapa1.py
 
 Opções úteis:
+    --no-show            não abre a janela com o vídeo ao vivo (padrão: abre)
     --no-video           pula a geração do vídeo anotado (mais rápido)
     --replay-delay 0.5   simula tempo real: 0,5 s entre alertas
     --video ARQUIVO      analisa outro arquivo da pasta data/videos
@@ -35,6 +36,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--data-dir", type=Path, help="pasta de dados (padrão: ./data)")
     parser.add_argument("--output-dir", type=Path, help="pasta de saída (padrão: ./outputs/etapa1)")
     parser.add_argument("--video", help="nome do arquivo em data/videos (padrão: exercicio.mp4)")
+    parser.add_argument("--no-show", action="store_true", help="não abrir a janela com o vídeo ao vivo")
     parser.add_argument("--no-video", action="store_true", help="não gerar o vídeo anotado")
     parser.add_argument("--replay-delay", type=float, default=0.0, help="segundos entre alertas")
     return parser.parse_args()
@@ -52,7 +54,9 @@ def main() -> int:
     if args.video:
         settings = dataclasses.replace(settings, video=dataclasses.replace(settings.video, video_name=args.video))
 
-    VideoAnalysisPipeline(settings, annotate=not args.no_video, replay_delay=args.replay_delay).run()
+    VideoAnalysisPipeline(
+        settings, annotate=not args.no_video, replay_delay=args.replay_delay, show=not args.no_show
+    ).run()
     return 0
 
 

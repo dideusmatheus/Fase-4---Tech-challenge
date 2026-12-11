@@ -16,13 +16,14 @@ from medmonitor.core.formatting import SEVERITY_ICON, fmt
 from medmonitor.core.models import AnomalyEvent, Severity
 from medmonitor.pipelines.console import StageTracker, banner, quiet_native_stderr, relative, row
 from medmonitor.video.angles import build_angle_series, choose_side
-from medmonitor.video.annotate import write_annotated_video
+from medmonitor.video.annotate import draw_detections, draw_live, write_annotated_video
 from medmonitor.video.deviations import Deviation, evaluate_exercise, evaluate_scene
 from medmonitor.video.events import to_events
 from medmonitor.video.objects import ObjectDetector, find_absences, summarize_scene
 from medmonitor.video.pose import PoseEstimator, ensure_model
 from medmonitor.video.reader import iter_frames, read_info
 from medmonitor.video.repetitions import detect_pauses, detect_repetitions
+from medmonitor.video.viewer import LiveViewer
 from medmonitor.video.report import build_summary, plot_angles, write_video_outputs
 from medmonitor.video.results import ExerciseResult
 
@@ -47,8 +48,11 @@ class VideoPipelineResult:
 
 
 class VideoAnalysisPipeline:
-    def __init__(self, settings: Settings, annotate: bool = True, replay_delay: float = 0.0):
+    def __init__(
+        self, settings: Settings, annotate: bool = True, replay_delay: float = 0.0, show: bool = False
+    ):
         self.settings = settings
+        self.show = show
         self.annotate = annotate
         self.replay_delay = replay_delay
         self._stages = StageTracker(TOTAL_STAGES)
@@ -67,6 +71,9 @@ class VideoAnalysisPipeline:
             row("Modelo de pose", f"{pose_model.name} ({'baixado agora' if downloaded else 'já disponível'})")
             row("Exercícios a analisar", ", ".join(f"{e.key} ({e.start_s:.0f}-{e.end_s:.0f} s)" for e in cfg.exercises))
 
+        viewer = LiveViewer(self.show)
+        if self.show and viewer.error:
+            print(f"   ⚠️  Sem janela de vídeo neste ambiente ({viewer.error}); seguindo sem exibir.")
         poses_by_exercise = {}
         with self._stages.stage("🦴", "POSE", f"Localiza quadril, joelho e tornozelo (1 a cada {cfg.frame_stride} quadros)"):
             print("   🦴 Estimando a pose em cada exercício...")
@@ -74,9 +81,10 @@ class VideoAnalysisPipeline:
                 pose_model, cfg.min_visibility, cfg.min_brightness, cfg.out_of_frame_margin
             ) as estimator:
                 for spec in cfg.exercises:
-                    frames = iter_frames(video_path, spec.start_s, spec.end_s, cfg.frame_stride)
-                    poses_by_exercise[spec.key] = list(estimator.estimate_all(frames))
-                    poses = poses_by_exercise[spec.key]
+                    poses = poses_by_exercise[spec.key] = []
+                    for frame in iter_frames(video_path, spec.start_s, spec.end_s, cfg.frame_stride):
+                        poses.append(estimator.estimate(frame))
+                        viewer.show(draw_live(frame.image, poses[-1], spec, cfg.min_visibility))
                     found = sum(p.landmarks is not None for p in poses)
                     row(f"Exercício {spec.key}", f"{fmt(len(poses))} quadros | pessoa detectada em {found / len(poses):.0%}")
 
@@ -98,7 +106,10 @@ class VideoAnalysisPipeline:
             detector = ObjectDetector(s.paths.models_dir / cfg.yolo_model, cfg.yolo_confidence)
             first, last = cfg.exercises[0].start_s, cfg.exercises[-1].end_s
             stride = max(1, round(cfg.yolo_stride_seconds * info.fps))
-            samples = detector.detect_all(iter_frames(video_path, first, last, stride))
+            samples = []
+            for frame in iter_frames(video_path, first, last, stride):
+                samples.append(detector.detect(frame))
+                viewer.show(draw_detections(frame.image, samples[-1], frame.time_s))
             absences = find_absences(samples, cfg.patient_missing_seconds)
             scene = summarize_scene(samples)
             row("Amostras analisadas", f"{fmt(scene['amostras'])} (1 por segundo)")
@@ -140,11 +151,12 @@ class VideoAnalysisPipeline:
         with self._stages.stage("🎞️ ", "VÍDEO ANOTADO", "Desenha perna, ângulo, repetições e desvios nos quadros"):
             if self.annotate:
                 annotated_path = out_dir / "exercicio_anotado.mp4"
-                frames = write_annotated_video(video_path, annotated_path, results, cfg.frame_stride)
+                frames = write_annotated_video(video_path, annotated_path, results, cfg.frame_stride, on_frame=viewer.show)
                 row("Quadros escritos", fmt(frames))
             else:
                 print("   ⏭️  Pulado (--no-video)")
 
+        viewer.close()
         with self._stages.stage("📄", "RELATÓRIO", "Salva o relatório técnico, as tabelas e o gráfico"):
             plot_path = plot_angles(results, out_dir / "angulos.png")
             summary = build_summary(results, scene, info, cfg, events, alert_result, time.perf_counter() - started)

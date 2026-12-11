@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from medmonitor.video.pose import LEG_JOINTS
+from medmonitor.config.settings import ExerciseSpec
+from medmonitor.video.angles import joint_angle
+from medmonitor.video.objects import SceneSample
+from medmonitor.video.pose import LEG_JOINTS, PoseFrame
 from medmonitor.video.reader import iter_frames, read_info
 from medmonitor.video.results import ExerciseResult
 
@@ -22,8 +26,14 @@ def _ascii(text: str) -> str:
     return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
 
 
-def write_annotated_video(video_path: Path, output_path: Path, results: list[ExerciseResult], stride: int) -> int:
-    """Escreve só os trechos analisados, na taxa efetiva da análise. Devolve nº de quadros."""
+def write_annotated_video(
+    video_path: Path, output_path: Path, results: list[ExerciseResult], stride: int,
+    on_frame: Callable[[np.ndarray], None] | None = None,
+) -> int:
+    """Escreve só os trechos analisados, na taxa efetiva da análise. Devolve nº de quadros.
+
+    `on_frame` recebe cada quadro anotado (usado para exibir ao vivo).
+    """
     info = read_info(video_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     writer = cv2.VideoWriter(
@@ -35,7 +45,10 @@ def write_annotated_video(video_path: Path, output_path: Path, results: list[Exe
             poses = {p.index: p for p in result.poses}
             for frame in iter_frames(video_path, result.spec.start_s, result.spec.end_s, stride):
                 pose = poses.get(frame.index)
-                writer.write(_draw(frame.image, frame.time_s, result, pose))
+                annotated = _draw(frame.image, frame.time_s, result, pose)
+                writer.write(annotated)
+                if on_frame:
+                    on_frame(annotated)
                 written += 1
     finally:
         writer.release()
@@ -49,17 +62,7 @@ def _draw(image: np.ndarray, time_s: float, result: ExerciseResult, pose) -> np.
 
     angle = _angle_at(result, time_s)
     if pose is not None and pose.landmarks is not None:
-        hip, knee, ankle = (pose.landmarks[j, :2] for j in LEG_JOINTS[result.side])
-        points = [tuple(int(v) for v in p) for p in (hip, knee, ankle)]
-        cv2.polylines(canvas, [np.array(points)], False, color, 6, cv2.LINE_AA)
-        for point in points:
-            cv2.circle(canvas, point, 10, WHITE, -1, cv2.LINE_AA)
-            cv2.circle(canvas, point, 10, color, 3, cv2.LINE_AA)
-        if angle is not None:
-            cv2.putText(canvas, f"{angle:.0f} graus", (points[1][0] + 18, points[1][1] - 18),
-                        FONT, 1.1, DARK, 6, cv2.LINE_AA)
-            cv2.putText(canvas, f"{angle:.0f} graus", (points[1][0] + 18, points[1][1] - 18),
-                        FONT, 1.1, WHITE, 2, cv2.LINE_AA)
+        _draw_leg(canvas, pose.landmarks, result.side, angle, color)
 
     done = sum(1 for r in result.repetitions if r.bottom_s <= time_s)
     header = f"Exercicio {result.spec.key} | {_ascii(result.spec.label)}"
@@ -69,6 +72,50 @@ def _draw(image: np.ndarray, time_s: float, result: ExerciseResult, pose) -> np.
     if active:
         worst = max(active, key=lambda d: d.severity)
         _banner(canvas, f"{worst.severity.label}: {_ascii(worst.description)}", canvas.shape[0] - 48, RED)
+    return canvas
+
+
+def _draw_leg(canvas: np.ndarray, landmarks: np.ndarray, side: str, angle: float | None, color) -> None:
+    hip, knee, ankle = (landmarks[j, :2] for j in LEG_JOINTS[side])
+    points = [tuple(int(v) for v in p) for p in (hip, knee, ankle)]
+    cv2.polylines(canvas, [np.array(points)], False, color, 6, cv2.LINE_AA)
+    for point in points:
+        cv2.circle(canvas, point, 10, WHITE, -1, cv2.LINE_AA)
+        cv2.circle(canvas, point, 10, color, 3, cv2.LINE_AA)
+    if angle is not None:
+        origin = (points[1][0] + 18, points[1][1] - 18)
+        cv2.putText(canvas, f"{angle:.0f} graus", origin, FONT, 1.1, DARK, 6, cv2.LINE_AA)
+        cv2.putText(canvas, f"{angle:.0f} graus", origin, FONT, 1.1, WHITE, 2, cv2.LINE_AA)
+
+
+def draw_live(image: np.ndarray, pose: PoseFrame, spec: ExerciseSpec, min_visibility: float) -> np.ndarray:
+    """Quadro ao vivo da etapa de pose: perna mais visível e ângulo bruto, sem esperar a análise."""
+    canvas = image.copy()
+    status = "pessoa nao detectada"
+    if pose.landmarks is not None:
+        side = max(LEG_JOINTS, key=lambda name: pose.landmarks[list(LEG_JOINTS[name]), 2].mean())
+        joints = list(LEG_JOINTS[side])
+        if np.all(pose.landmarks[joints, 2] >= min_visibility):
+            hip, knee, ankle = (pose.landmarks[j, :2] for j in joints)
+            angle = joint_angle(hip, knee, ankle)
+            _draw_leg(canvas, pose.landmarks, side, angle, GREEN)
+            status = f"joelho {side}: {angle:.0f} graus"
+        else:
+            status = "perna fora de vista"
+    _banner(canvas, f"Exercicio {spec.key} | {_ascii(spec.label)}", 0, DARK)
+    _banner(canvas, f"POSE ao vivo | {pose.time_s:6.1f} s | {status}", canvas.shape[0] - 48, DARK)
+    return canvas
+
+
+def draw_detections(image: np.ndarray, sample: SceneSample, time_s: float) -> np.ndarray:
+    """Quadro ao vivo da etapa YOLO: caixas de pessoas (verde) e objetos (amarelo)."""
+    canvas = image.copy()
+    for det in sample.detections:
+        x1, y1, x2, y2 = (int(v) for v in det.box)
+        color = GREEN if det.label == "person" else (0, 200, 255)
+        cv2.rectangle(canvas, (x1, y1), (x2, y2), color, 3)
+        cv2.putText(canvas, f"{det.label} {det.confidence:.0%}", (x1 + 6, max(y1 - 8, 24)), FONT, 0.8, color, 2, cv2.LINE_AA)
+    _banner(canvas, f"YOLOv8 ao vivo | {time_s:6.1f} s | pessoas em cena: {sample.person_count}", 0, DARK)
     return canvas
 
 
