@@ -1,7 +1,6 @@
 # Exploração do vídeo de teste (Etapa 1 - Análise de Vídeo)
 
-Registro do que foi observado no vídeo antes de construir a análise. Contém só texto e tempos: os quadros do vídeo
-não são versionados por causa da licença.
+Registro do que foi observado no vídeo antes de construir a análise.
 
 ## Fonte
 
@@ -12,7 +11,7 @@ não são versionados por causa da licença.
 | Publicação | 18/08/2020 |
 | Link | https://www.youtube.com/watch?v=AmpUL3sOz5g |
 | Licença | Padrão do YouTube (sem Creative Commons): usar só para fins acadêmicos, com citação, sem redistribuir o arquivo |
-| Arquivo local | `data/videos/exercicio.mp4` (ignorado pelo git) |
+| Arquivo local | `data/videos/exercicio.mp4` (versionado por decisão do autor; os direitos são do CUHNHS e a licença não autoriza redistribuição, então remova-o se for reutilizar o repositório) |
 
 ## Propriedades técnicas
 

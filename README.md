@@ -39,8 +39,14 @@ Analisa um vídeo de fisioterapia (exercícios de joelho no pós-operatório), m
 padrão esperado de cada exercício e gera alertas e um relatório automático com os desvios.
 
 **Vídeo usado:** CUHNHS, *Early knee exercises - part 1* ([YouTube](https://www.youtube.com/watch?v=AmpUL3sOz5g), 2020,
-3 min 52 s, câmera fixa, vista lateral). Licença padrão do YouTube: usado só de forma acadêmica, com citação; o arquivo
-não é redistribuído nem versionado. Os trechos analisados estão em [docs/video_exploracao.md](docs/video_exploracao.md).
+3 min 52 s, câmera fixa, vista lateral). Licença padrão do YouTube: uso acadêmico, com citação.
+
+> **Aviso de direitos:** o arquivo `data/videos/exercicio.mp4` e o vídeo anotado (`docs/demo/exercicio_anotado.mp4`, derivado
+> dele) estão no repositório **por decisão do autor**, apenas para que a banca reproduza a análise. Os direitos são do CUHNHS
+> (Cambridge University Hospitals NHS); a licença padrão do YouTube não autoriza redistribuição. Quem reutilizar o
+> repositório deve removê-los ou obter permissão do canal.
+
+Os trechos analisados estão em [docs/video_exploracao.md](docs/video_exploracao.md).
 
 | Exercício | Trecho | Tipo | Padrão esperado |
 |---|---|---|---|
@@ -213,8 +219,12 @@ Fase-4---Tech-challenge/
 │           └── console.py           # formatação de terminal compartilhada
 ├── docs/video_exploracao.md      # vídeo escolhido, fonte, trechos e decisões
 ├── tests/                        # 69 testes (pytest)
-├── data/                         # dataset, vídeo (videos/) e modelos (models/); ignorado pelo git
-└── outputs/etapa1/, etapa3/      # resultados gerados (ignorado pelo git)
+├── data/
+│   ├── raw/mimic-iv-clinical-database-demo-2.2/   # MIMIC-IV Demo (versionado, licença ODbL)
+│   ├── videos/exercicio.mp4                       # vídeo analisado (versionado; veja o aviso de direitos)
+│   └── models/                                    # modelos de IA, baixados sozinhos (ignorado pelo git)
+├── docs/demo/exercicio_anotado.mp4               # vídeo anotado gerado pela Etapa 1 (versionado)
+└── outputs/etapa1/, etapa3/      # resultados gerados a cada execução (ignorado pelo git)
 ```
 
 ## Começando
@@ -223,7 +233,8 @@ Fase-4---Tech-challenge/
 
 - Python 3.12 (testado nesta versão; versões muito recentes podem não ter pacotes prontos para as bibliotecas de ML)
 - Acesso à internet na primeira execução (Etapa 3: ~16 MB do dataset; Etapa 1: ~9 MB do modelo de pose e ~6 MB dos pesos do YOLOv8n)
-- Etapa 1: o vídeo em `data/videos/exercicio.mp4` (não versionado; veja [docs/video_exploracao.md](docs/video_exploracao.md))
+- O MIMIC-IV Demo e o vídeo da Etapa 1 já vêm no repositório (`data/`); não é preciso baixar nada além dos modelos de IA,
+  que a pipeline baixa sozinha. Fonte e trechos do vídeo: [docs/video_exploracao.md](docs/video_exploracao.md)
 
 ### Instalação
 
@@ -392,7 +403,7 @@ Etapa 1, em `outputs/etapa1/` (ignorado pelo git):
 |---|---|
 | `relatorio_etapa1.md` | Relatório técnico: vídeo, método, repetições, desvios, alertas, cena e limitações |
 | `angulos.png` | Ângulo do joelho ao longo do tempo, com alvos, repetições e desvios |
-| `exercicio_anotado.mp4` | Vídeo com perna, ângulo, repetições e desvios desenhados |
+| `exercicio_anotado.mp4` | Vídeo com perna, ângulo, repetições e desvios desenhados (reescrito a cada execução; uma cópia fixa está em `docs/demo/`) |
 | `desvios.csv`, `alerts.jsonl`, `summary.json` | Desvios, alertas e contagens consolidadas |
 
 Etapa 3, em `outputs/etapa3/` (ignorado pelo git):
