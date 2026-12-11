@@ -171,6 +171,8 @@ DEFAULT_EXERCISES: tuple[ExerciseSpec, ...] = (
 class VideoConfig:
     video_name: str = "exercicio.mp4"
     patient_id: int = 9_000_001  # paciente de demonstração (simulado), usado nos alertas
+    # Instante simulado em que a sessão de fisioterapia começa: o vídeo não traz data real.
+    recording_start: pd.Timestamp = pd.Timestamp("2026-01-15 10:00:00")
     exercises: tuple[ExerciseSpec, ...] = DEFAULT_EXERCISES
     # pose (MediaPipe Pose Landmarker)
     pose_model_name: str = "pose_landmarker_full.task"
@@ -215,7 +217,10 @@ class AlertConfig:
         }
     )
     extra_recipients_by_modality: dict[Modality, tuple[str, ...]] = field(
-        default_factory=lambda: {Modality.PRESCRIPTION: ("Farmácia clínica",)}
+        default_factory=lambda: {
+            Modality.PRESCRIPTION: ("Farmácia clínica",),
+            Modality.VIDEO: ("Fisioterapia",),
+        }
     )
 
 
