@@ -15,8 +15,8 @@ dist/
 .ipynb_checkpoints/
 
 # Dados e saídas geradas (o pipeline baixa o dataset sozinho)
-data/
-outputs/
+/data/
+/outputs/
 
 # Pesos de modelos e mídia pesada (etapas 2 e 3: YOLOv8, vídeos, áudios)
 *.pt
