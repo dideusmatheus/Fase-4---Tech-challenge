@@ -6,17 +6,22 @@ e alertar a equipe médica.
 
 O desafio é dividido em três entregas técnicas:
 
+A numeração segue a ordem do enunciado do desafio:
+
 | Etapa | Escopo | Status |
 |---|---|---|
-| **1. Detecção de anomalias** | Sinais vitais, evolução de prescrições e movimentação do paciente, com alertas automáticos | **Concluída** (este repositório) |
-| 2. Análise de vídeo | Postura e eventos fora do padrão em vídeos clínicos (OpenPose/MediaPipe e YOLOv8) | Planejada |
-| 3. Análise de áudio | Voz do paciente, transcrição e termos críticos/sentimento com Azure Speech to Text e Azure Text Analytics | Planejada |
+| 1. Análise de Vídeo | Postura e eventos fora do padrão em vídeos clínicos (MediaPipe como alternativa leve ao OpenPose, e YOLOv8) | Planejada |
+| 2. Análise de Áudio | Voz do paciente, transcrição e termos críticos/sentimento com Azure Speech to Text e Azure Text Analytics | Planejada |
+| **3. Detecção de Anomalias** | Sinais vitais, evolução de prescrições e movimentação do paciente, com alertas automáticos | **Concluída** (este repositório) |
 
-> **Nota:** a Etapa 1 roda 100% local e **não precisa de chave de API**. O Azure só entra na Etapa 3.
+> **Nota:** a Etapa 3 foi desenvolvida primeiro porque roda 100% local e **não precisa de chave de API**.
+> O Azure só entra na Etapa 2.
 
 ## Sumário
 
-- [O que a Etapa 1 faz](#o-que-a-etapa-1-faz)
+- [Etapa 1 - Análise de Vídeo](#etapa-1---análise-de-vídeo-planejada)
+- [Etapa 2 - Análise de Áudio](#etapa-2---análise-de-áudio-planejada)
+- [Etapa 3 - Detecção de Anomalias](#etapa-3---detecção-de-anomalias-concluída)
 - [Dataset](#dataset)
 - [Pilha de tecnologia](#pilha-de-tecnologia)
 - [Arquitetura](#arquitetura)
@@ -29,8 +34,29 @@ O desafio é dividido em três entregas técnicas:
 - [Testes](#testes)
 - [Contribuição](#contribuição)
 
-## O que a Etapa 1 faz
+## Etapa 1 - Análise de Vídeo (planejada)
 
+Processa vídeos clínicos (sessões de fisioterapia ou cirurgias gravadas) para detectar movimentos ou eventos fora do
+padrão esperado e gerar relatórios automáticos com os desvios.
+
+- **Postura:** MediaPipe Pose (alternativa leve ao OpenPose, sem chave de API) para ângulos articulares, amplitude,
+  simetria e pausas.
+- **Objetos e áreas críticas:** YOLOv8.
+- **Entrada:** vídeos em `data/videos/` (pasta ignorada pelo git).
+- **Integração:** os eventos entram no mesmo motor de alertas da Etapa 3.
+
+## Etapa 2 - Análise de Áudio (planejada)
+
+Processa áudios de consultas médicas.
+
+- **Alterações vocais** (cansaço, dificuldade respiratória): análise local do sinal de voz, sem Azure.
+- **Azure Speech to Text:** transcrição da fala.
+- **Azure Text Analytics (Azure AI Language):** termos críticos e sentimento sobre o texto transcrito.
+- **Configuração:** exige chave e região do Azure, que devem ficar em um arquivo `.env` (ignorado pelo git).
+
+## Etapa 3 - Detecção de Anomalias (concluída)
+
+As seções a seguir (dataset, arquitetura, uso, resultados) descrevem o que já está implementado.
 Um único comando executa o fluxo completo, imprimindo cada passo no terminal:
 
 1. Confere (e baixa, se faltar) o dataset MIMIC-IV Demo, validando o SHA256.
@@ -105,13 +131,13 @@ Decisões de projeto:
   MÉDIA), absorve eventos redundantes do mesmo sinal e atribui os destinatários. Isso evita fadiga de alarme.
 - **Episódios:** leituras anômalas consecutivas (intervalo de até 4 h) viram um único evento.
 - **Esquema padronizado de movimentação:** o detector consome `[subject_id, hadm_id, stay_id, time, kind, level]`.
-  Hoje os dados vêm de registros de enfermagem; na Etapa 2 a análise de vídeo deve produzir o mesmo esquema.
+  Hoje os dados vêm de registros de enfermagem; na Etapa 1 a análise de vídeo deve produzir o mesmo esquema.
 
 ## Estrutura do projeto
 
 ```
 Fase-4---Tech-challenge/
-├── pipeline_etapa1.py            # ponto de entrada: roda a Etapa 1 inteira
+├── pipeline_etapa3.py            # ponto de entrada: roda a Etapa 3 inteira
 ├── requirements.txt              # dependências
 ├── pyproject.toml                # configuração do pytest e metadados
 ├── .gitignore
@@ -148,7 +174,7 @@ Fase-4---Tech-challenge/
 │           └── anomaly_pipeline.py  # orquestra as 8 etapas
 ├── tests/                        # 18 testes unitários (pytest)
 ├── data/                         # dataset baixado (ignorado pelo git)
-└── outputs/etapa1/               # resultados gerados (ignorado pelo git)
+└── outputs/etapa3/               # resultados gerados (ignorado pelo git)
 ```
 
 ## Começando
@@ -177,7 +203,7 @@ python3.12 -m venv .venv
 ### Executar
 
 ```powershell
-.venv\Scripts\python.exe pipeline_etapa1.py
+.venv\Scripts\python.exe pipeline_etapa3.py
 ```
 
 Opções:
@@ -187,7 +213,7 @@ Opções:
 | `--replay-delay 0.5` | Simula tempo real, com 0,5 s entre cada alerta |
 | `--no-plots` | Pula a geração de gráficos |
 | `--data-dir DIR` | Pasta de dados (padrão: `./data`) |
-| `--output-dir DIR` | Pasta de saída (padrão: `./outputs/etapa1`) |
+| `--output-dir DIR` | Pasta de saída (padrão: `./outputs/etapa3`) |
 
 A execução completa leva cerca de 5 segundos.
 
@@ -270,11 +296,11 @@ Exemplos de alertas gerados:
 
 ## Saídas geradas
 
-Tudo em `outputs/etapa1/` (ignorado pelo git):
+Tudo em `outputs/etapa3/` (ignorado pelo git):
 
 | Arquivo | Conteúdo |
 |---|---|
-| `relatorio_etapa1.md` | Relatório técnico: dados, técnicas, resultados, exemplos e limitações |
+| `relatorio_etapa3.md` | Relatório técnico: dados, técnicas, resultados, exemplos e limitações |
 | `alerts.jsonl` | Todos os alertas, um JSON por linha |
 | `anomalies.csv` | Todos os eventos, inclusive os de baixa severidade |
 | `summary.json` | Contagens consolidadas |
@@ -285,7 +311,7 @@ Tudo em `outputs/etapa1/` (ignorado pelo git):
 - O demo tem 100 pacientes e sinais vitais **horários**, não ondas contínuas.
 - Os limiares são genéricos de UTI adulta e não substituem protocolos institucionais.
 - Movimentação vem de registros de enfermagem (proxy): "sem reposicionamento registrado" indica ausência de registro,
-  não prova de imobilidade. A Etapa 2 trará a medição por vídeo.
+  não prova de imobilidade. A Etapa 1 (vídeo) trará a medição por imagem.
 - Leituras isoladas e fisiologicamente suspeitas (ex.: SpO2 98 -> 50 -> 100 em 2 h) podem ser artefato de sensor; ficam
   como "confirmar" (ALTA), nunca CRÍTICA.
 - O dataset não tem rótulos de anomalia, então não há métricas supervisionadas (precisão/recall). A validação foi
