@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import time
 from collections import Counter
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,11 +27,12 @@ from medmonitor.preprocessing.prescriptions import build_prescriptions_frame
 from medmonitor.preprocessing.vitals import build_vitals_frame, vital_itemids
 from medmonitor.reporting.labels import kind_label
 from medmonitor.reporting.plots import plot_top_patients
+from medmonitor.pipelines.console import COLUMN, WIDTH, StageTracker
+from medmonitor.pipelines.console import relative as _relative
+from medmonitor.pipelines.console import row as _row
 from medmonitor.reporting.writer import write_outputs
 
 TOTAL_STAGES = 8
-WIDTH = 78
-COLUMN = 54  # largura da coluna de rótulos nas linhas "rótulo ... valor"
 
 _MODALITY_LABEL = {
     Modality.VITALS: "Sinais vitais",
@@ -46,17 +45,6 @@ _OUTPUT_LABEL = {
     "alerts": "🗂️  Todos os alertas (JSONL)",
     "summary": "🧾 Resumo (JSON)",
 }
-
-
-def _relative(path: Path) -> str:
-    try:
-        return str(path.relative_to(PROJECT_ROOT))
-    except ValueError:
-        return str(path)
-
-
-def _row(label: str, value: str, width: int = COLUMN) -> None:
-    print(f"   {label:<{width}}{value}")
 
 
 @dataclass
@@ -72,7 +60,7 @@ class AnomalyDetectionPipeline:
         self.settings = settings
         self.replay_delay = replay_delay
         self.make_plots = make_plots
-        self._stage_number = 0
+        self._stages = StageTracker(TOTAL_STAGES)
 
     # ------------------------------------------------------------------ execução
     def run(self) -> PipelineResult:
@@ -217,14 +205,5 @@ class AnomalyDetectionPipeline:
             ),
         )
 
-    @contextmanager
-    def _stage(self, icon: str, title: str, description: str = "") -> Iterator[None]:
-        self._stage_number += 1
-        print()
-        print("-" * WIDTH)
-        print(f"{icon} [{self._stage_number}/{TOTAL_STAGES}] {title}")
-        if description:
-            print(f"      {description}")
-        started = time.perf_counter()
-        yield
-        print(f"   ⏱️  concluído em {time.perf_counter() - started:.1f}s")
+    def _stage(self, icon: str, title: str, description: str = ""):
+        return self._stages.stage(icon, title, description)
