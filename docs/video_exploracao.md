@@ -41,6 +41,12 @@ Observações:
   Só uma perna fica bem visível; a outra fica parcialmente escondida, então a **simetria entre as pernas não é
   calculável** neste vídeo.
 
+Ajustes feitos depois de conferir a análise nos quadros reais:
+- O Exercício B é analisado a partir de **2:33 (153 s)**: antes disso a paciente ainda está posicionando a toalha, com o
+  joelho dobrado, o que não é o exercício.
+- Quadros escuros (o fade de 2:52 e o corte de 3:11) são ignorados: a pose sai errada neles.
+- No Exercício C o tornozelo sai pela borda inferior do quadro quando o joelho dobra, então o ângulo de flexão ali é aproximado.
+
 ## Áudio
 
 Há fala em boa parte do vídeo, com pausas. Os maiores silêncios (acima de 5 s) ocorrem aproximadamente em

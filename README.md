@@ -10,16 +10,15 @@ A numeração segue a ordem do enunciado do desafio:
 
 | Etapa | Escopo | Status |
 |---|---|---|
-| 1. Análise de Vídeo | Postura e eventos fora do padrão em vídeos clínicos (MediaPipe como alternativa leve ao OpenPose, e YOLOv8) | Planejada |
+| **1. Análise de Vídeo** | Postura e eventos fora do padrão em vídeos clínicos (MediaPipe como alternativa leve ao OpenPose, e YOLOv8) | **Concluída** |
 | 2. Análise de Áudio | Voz do paciente, transcrição e termos críticos/sentimento com Azure Speech to Text e Azure Text Analytics | Planejada |
-| **3. Detecção de Anomalias** | Sinais vitais, evolução de prescrições e movimentação do paciente, com alertas automáticos | **Concluída** (este repositório) |
+| **3. Detecção de Anomalias** | Sinais vitais, evolução de prescrições e movimentação do paciente, com alertas automáticos | **Concluída** |
 
-> **Nota:** a Etapa 3 foi desenvolvida primeiro porque roda 100% local e **não precisa de chave de API**.
-> O Azure só entra na Etapa 2.
+> **Nota:** as Etapas 1 e 3 rodam 100% local e **não precisam de chave de API**. O Azure só entra na Etapa 2.
 
 ## Sumário
 
-- [Etapa 1 - Análise de Vídeo](#etapa-1---análise-de-vídeo-planejada)
+- [Etapa 1 - Análise de Vídeo](#etapa-1---análise-de-vídeo-concluída)
 - [Etapa 2 - Análise de Áudio](#etapa-2---análise-de-áudio-planejada)
 - [Etapa 3 - Detecção de Anomalias](#etapa-3---detecção-de-anomalias-concluída)
 - [Dataset](#dataset)
@@ -34,16 +33,33 @@ A numeração segue a ordem do enunciado do desafio:
 - [Testes](#testes)
 - [Contribuição](#contribuição)
 
-## Etapa 1 - Análise de Vídeo (planejada)
+## Etapa 1 - Análise de Vídeo (concluída)
 
-Processa vídeos clínicos (sessões de fisioterapia ou cirurgias gravadas) para detectar movimentos ou eventos fora do
-padrão esperado e gerar relatórios automáticos com os desvios.
+Analisa um vídeo de fisioterapia (exercícios de joelho no pós-operatório), mede a postura em cada quadro, compara com o
+padrão esperado de cada exercício e gera alertas e um relatório automático com os desvios.
 
-- **Postura:** MediaPipe Pose (alternativa leve ao OpenPose, sem chave de API) para ângulos articulares, amplitude,
-  simetria e pausas.
-- **Objetos e áreas críticas:** YOLOv8.
-- **Entrada:** vídeos em `data/videos/` (pasta ignorada pelo git).
-- **Integração:** os eventos entram no mesmo motor de alertas da Etapa 3.
+**Vídeo usado:** CUHNHS, *Early knee exercises - part 1* ([YouTube](https://www.youtube.com/watch?v=AmpUL3sOz5g), 2020,
+3 min 52 s, câmera fixa, vista lateral). Licença padrão do YouTube: usado só de forma acadêmica, com citação; o arquivo
+não é redistribuído nem versionado. Os trechos analisados estão em [docs/video_exploracao.md](docs/video_exploracao.md).
+
+| Exercício | Trecho | Tipo | Padrão esperado |
+|---|---|---|---|
+| A - flexão do joelho deitada (calcanhar deslizando) | 75-115 s | dinâmico | flexão até 110° e extensão a partir de 165° |
+| B - pressão do joelho na toalha e elevação da perna | 153-190 s | estático | joelho estendido (a partir de 150°) |
+| C - extensão do joelho sentada | 190-216 s | dinâmico | flexão até 110° e extensão a partir de 160° |
+
+Fluxo (um comando, 8 etapas impressas no terminal):
+
+1. **Vídeo e modelos:** confere o vídeo e baixa o que faltar (modelo de pose do MediaPipe, pesos do YOLOv8n).
+2. **Pose:** MediaPipe Pose Landmarker extrai 33 pontos do corpo (1 quadro a cada 2); ignora quadros escuros (fade) e pontos muito fora da imagem.
+3. **Ângulos e repetições:** ângulo do joelho (quadril-joelho-tornozelo, 180° = esticado) da perna mais visível,
+   suavizado por mediana móvel; picos e vales definem as repetições e as pausas.
+4. **Cena:** YOLOv8n confirma a presença do paciente (e de objetos) 1 vez por segundo.
+5. **Desvios:** regras comparam com o padrão esperado.
+6. **Alertas:** os desvios viram `AnomalyEvent` (modalidade `video`) e passam pelo **mesmo motor de alertas** da Etapa 3;
+   a Fisioterapia entra como destinatária extra.
+7. **Vídeo anotado:** desenha perna, ângulo, contagem de repetições e faixa vermelha nos trechos com desvio.
+8. **Relatório:** `relatorio_etapa1.md`, gráfico dos ângulos, JSON e CSV.
 
 ## Etapa 2 - Análise de Áudio (planejada)
 
@@ -100,7 +116,10 @@ O download é automático: se `data/` não existir, o pipeline baixa o zip, extr
 | pandas | Manipulação de séries temporais e tabelas | 3.1.2 |
 | NumPy | Cálculo numérico | 2.5.5 |
 | scikit-learn | Isolation Forest (detecção multivariada) | 1.10.0 |
-| matplotlib | Gráficos por paciente (backend sem janela) | 3.11.2 |
+| matplotlib | Gráficos por paciente e dos ângulos (backend sem janela) | 3.11.2 |
+| OpenCV | Leitura do vídeo e vídeo anotado | 5.1.0 |
+| MediaPipe | Pose Landmarker (API `tasks`, 33 pontos; modelo `pose_landmarker_full`) | 1.3.0 |
+| Ultralytics YOLOv8 (PyTorch, CPU) | Pessoas e objetos em cena (`yolov8n`) | 8.4.234 |
 | pytest | Testes unitários | 9.2.0 |
 
 Dependências declaradas em [requirements.txt](requirements.txt); configuração do pytest em [pyproject.toml](pyproject.toml).
@@ -120,6 +139,9 @@ flowchart LR
     D1 --> E[Motor de alertas]
     D2 --> E
     D3 --> E
+    V[Vídeo<br/>mp4] --> P[Pose MediaPipe<br/>+ YOLOv8]
+    P --> Q[Ângulos · repetições<br/>· pausas · desvios]
+    Q --> E
     E --> F1[Console]
     E --> F2[alerts.jsonl]
     E --> G[Relatório + CSV + gráficos]
@@ -131,12 +153,15 @@ Decisões de projeto:
   MÉDIA), absorve eventos redundantes do mesmo sinal e atribui os destinatários. Isso evita fadiga de alarme.
 - **Episódios:** leituras anômalas consecutivas (intervalo de até 4 h) viram um único evento.
 - **Esquema padronizado de movimentação:** o detector consome `[subject_id, hadm_id, stay_id, time, kind, level]`.
-  Hoje os dados vêm de registros de enfermagem; na Etapa 1 a análise de vídeo deve produzir o mesmo esquema.
+  Hoje os dados vêm de registros de enfermagem; a análise de vídeo poderá produzir o mesmo esquema.
+- **Vídeo como sensor independente:** a Etapa 1 gera `AnomalyEvent` de modalidade `video` para um paciente de demonstração
+  *simulado* (o vídeo não traz dados clínicos) e usa o mesmo motor de alertas, sem alterar os detectores da Etapa 3.
 
 ## Estrutura do projeto
 
 ```
 Fase-4---Tech-challenge/
+├── pipeline_etapa1.py            # ponto de entrada: roda a Etapa 1 (vídeo) inteira
 ├── pipeline_etapa3.py            # ponto de entrada: roda a Etapa 3 inteira
 ├── requirements.txt              # dependências
 ├── pyproject.toml                # configuração do pytest e metadados
@@ -166,15 +191,29 @@ Fase-4---Tech-challenge/
 │       ├── alerts/
 │       │   ├── engine.py         # prioriza, deduplica e define destinatários
 │       │   └── channels.py       # canais: console e JSONL
+│       ├── video/
+│       │   ├── reader.py         # leitura do vídeo (trecho e salto de quadros)
+│       │   ├── pose.py           # MediaPipe: download do modelo e 33 pontos por quadro
+│       │   ├── angles.py         # ângulo do joelho, perna visível, suavização, velocidade
+│       │   ├── repetitions.py    # repetições (picos/vales) e pausas
+│       │   ├── objects.py        # YOLOv8: pessoas, objetos e ausência do paciente
+│       │   ├── deviations.py     # regras de desvio por exercício
+│       │   ├── events.py         # desvio -> AnomalyEvent (modalidade video)
+│       │   ├── annotate.py       # vídeo anotado
+│       │   ├── results.py        # ExerciseResult (estrutura compartilhada)
+│       │   └── report.py         # gráfico, JSON, CSV e relatorio_etapa1.md
 │       ├── reporting/
 │       │   ├── writer.py         # relatório .md, CSV e JSON de resumo
 │       │   ├── plots.py          # linha do tempo por paciente
 │       │   └── labels.py         # rótulos legíveis dos tipos de evento
 │       └── pipelines/
-│           └── anomaly_pipeline.py  # orquestra as 8 etapas
-├── tests/                        # 18 testes unitários (pytest)
-├── data/                         # dataset baixado (ignorado pelo git)
-└── outputs/etapa3/               # resultados gerados (ignorado pelo git)
+│           ├── anomaly_pipeline.py  # orquestra as 8 etapas da Etapa 3
+│           ├── video_pipeline.py    # orquestra as 8 etapas da Etapa 1
+│           └── console.py           # formatação de terminal compartilhada
+├── docs/video_exploracao.md      # vídeo escolhido, fonte, trechos e decisões
+├── tests/                        # 63 testes (pytest)
+├── data/                         # dataset, vídeo (videos/) e modelos (models/); ignorado pelo git
+└── outputs/etapa1/, etapa3/      # resultados gerados (ignorado pelo git)
 ```
 
 ## Começando
@@ -182,7 +221,8 @@ Fase-4---Tech-challenge/
 ### Pré-requisitos
 
 - Python 3.12 (testado nesta versão; versões muito recentes podem não ter pacotes prontos para as bibliotecas de ML)
-- Acesso à internet na primeira execução (download de ~16 MB)
+- Acesso à internet na primeira execução (Etapa 3: ~16 MB do dataset; Etapa 1: ~9 MB do modelo de pose e ~6 MB dos pesos do YOLOv8n)
+- Etapa 1: o vídeo em `data/videos/exercicio.mp4` (não versionado; veja [docs/video_exploracao.md](docs/video_exploracao.md))
 
 ### Instalação
 
@@ -202,6 +242,21 @@ python3.12 -m venv .venv
 
 ### Executar
 
+Etapa 1 (análise de vídeo):
+
+```powershell
+.venv\Scripts\python.exe pipeline_etapa1.py
+```
+
+| Opção | Efeito |
+|---|---|
+| `--no-video` | Pula o vídeo anotado (bem mais rápido) |
+| `--video ARQUIVO` | Analisa outro arquivo de `data/videos` (os trechos dos exercícios ficam em `config/settings.py`) |
+| `--replay-delay 0.5` | Simula tempo real, com 0,5 s entre cada alerta |
+| `--data-dir DIR` / `--output-dir DIR` | Pastas de dados (`./data`) e de saída (`./outputs/etapa1`) |
+
+A execução leva cerca de 45 s em CPU. Etapa 3 (detecção de anomalias):
+
 ```powershell
 .venv\Scripts\python.exe pipeline_etapa3.py
 ```
@@ -215,13 +270,28 @@ Opções:
 | `--data-dir DIR` | Pasta de dados (padrão: `./data`) |
 | `--output-dir DIR` | Pasta de saída (padrão: `./outputs/etapa3`) |
 
-A execução completa leva cerca de 5 segundos.
+A execução completa da Etapa 3 leva cerca de 5 segundos.
 
 > **Aviso (Windows):** em algumas máquinas, o Controle de Aplicativo do Windows bloqueia na primeira importação
 > DLLs de bibliotecas como scikit-learn e Pillow (erro "uma política de Controle de Aplicativo bloqueou este arquivo").
 > Se acontecer, execute o comando novamente; em geral passa na segunda ou terceira tentativa.
 
 ## Como funcionam os detectores
+
+### Análise de vídeo (Etapa 1)
+
+| Regra | Como funciona |
+|---|---|
+| **Flexão insuficiente** | Em cada repetição, a flexão máxima deve chegar ao alvo (<= 110°). Déficit > 30° = ALTA, 6 a 30° = MÉDIA, até 5° = BAIXA |
+| **Extensão incompleta** | A extensão deve voltar perto do alvo; faltar mais de 10° = MÉDIA |
+| **Movimento brusco** | Velocidade angular máxima da repetição > 220°/s (repetições normais chegam a ~195°/s); >= 330°/s = ALTA |
+| **Pausa longa** | Joelho dentro de 6° por mais de 8 s (> 16 s = ALTA) |
+| **Fadiga** | Amplitude das últimas repetições cai >= 20% em relação às primeiras (>= 3 repetições); >= 35% = ALTA |
+| **Perda de extensão** (exercício estático) | Joelho abaixo de 150° por 2 s ou mais |
+| **Paciente fora de cena** | Nenhuma pessoa detectada pelo YOLO por 3 s ou mais = ALTA |
+| **Nenhuma repetição** | Exercício dinâmico sem repetição detectada = ALTA |
+
+Todos os limiares ficam em `VideoConfig` (`config/settings.py`) e foram calibrados neste vídeo, não em pacientes.
 
 ### Sinais vitais (FC, pressão sistólica/diastólica, SpO2, frequência respiratória)
 
@@ -273,6 +343,24 @@ Alertas de prescrição também notificam a **Farmácia clínica**.
 
 ## Resultados
 
+### Etapa 1 - Análise de vídeo
+
+| Exercício | Perna | Repetições | Joelho (mín. a máx.) | Desvios |
+|---|---|---|---|---|
+| A - flexão deitada | direita | 6 (amplitude média 135°) | 37° a 180° | 0 |
+| B - pressão na toalha (estático) | direita | - | 163° a 180° (permaneceu estendido) | 0 |
+| C - extensão sentada | esquerda | 3 (amplitude média 69°) | 103° a 176° | 0 |
+
+O vídeo é uma demonstração correta, feita por uma modelo saudável: **0 desvios e 0 alertas é o resultado esperado**, e
+mostra que as regras não geram falso alarme. As regras de desvio e a cadeia até o alerta são exercitadas nos testes com
+poses sintéticas (sessão saudável, fadiga, flexão curta). Paciente presente em 141/141 amostras do YOLOv8.
+
+Validação contra os quadros reais: os ângulos medidos conferem com as imagens (ex.: 175° com a perna esticada, 107° dobrada) e
+a inspeção revelou três artefatos que foram corrigidos: quadros escuros do fade geravam poses erradas, o início do
+exercício B era a preparação da toalha, e o tornozelo cortado pelo quadro em C gerava um ângulo falso.
+
+### Etapa 3 - Detecção de anomalias
+
 Execução sobre o dataset completo:
 
 | Métrica | Valor |
@@ -296,7 +384,16 @@ Exemplos de alertas gerados:
 
 ## Saídas geradas
 
-Tudo em `outputs/etapa3/` (ignorado pelo git):
+Etapa 1, em `outputs/etapa1/` (ignorado pelo git):
+
+| Arquivo | Conteúdo |
+|---|---|
+| `relatorio_etapa1.md` | Relatório técnico: vídeo, método, repetições, desvios, alertas, cena e limitações |
+| `angulos.png` | Ângulo do joelho ao longo do tempo, com alvos, repetições e desvios |
+| `exercicio_anotado.mp4` | Vídeo com perna, ângulo, repetições e desvios desenhados |
+| `desvios.csv`, `alerts.jsonl`, `summary.json` | Desvios, alertas e contagens consolidadas |
+
+Etapa 3, em `outputs/etapa3/` (ignorado pelo git):
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -311,16 +408,23 @@ Tudo em `outputs/etapa3/` (ignorado pelo git):
 - O demo tem 100 pacientes e sinais vitais **horários**, não ondas contínuas.
 - Os limiares são genéricos de UTI adulta e não substituem protocolos institucionais.
 - Movimentação vem de registros de enfermagem (proxy): "sem reposicionamento registrado" indica ausência de registro,
-  não prova de imobilidade. A Etapa 1 (vídeo) trará a medição por imagem.
+  não prova de imobilidade.
 - Leituras isoladas e fisiologicamente suspeitas (ex.: SpO2 98 -> 50 -> 100 em 2 h) podem ser artefato de sensor; ficam
   como "confirmar" (ALTA), nunca CRÍTICA.
+- **Vídeo (Etapa 1):** só uma perna aparece por inteiro (vista lateral), então a simetria entre pernas não é calculável; o
+  ângulo é 2D e subestima rotações fora do plano; em C o tornozelo sai do quadro quando o joelho dobra (só ~60% dos
+  quadros têm ângulo válido) e o valor é extrapolado pelo modelo, portanto aproximado.
+- **YOLOv8** usa as classes COCO: detecta pessoas e móveis (a cadeira chegou a ser classificada como mesa), mas não
+  instrumentos cirúrgicos nem uma "área crítica" de centro cirúrgico; aqui confirma a presença do paciente.
+- O paciente do vídeo (id `9000001`) e o horário da sessão são **declarados** para a demonstração; o vídeo não traz dados clínicos.
 - O dataset não tem rótulos de anomalia, então não há métricas supervisionadas (precisão/recall). A validação foi
   qualitativa, conferindo alertas de exemplo contra os dados brutos.
 
 ## Testes
 
-18 testes unitários com **pytest**, cobrindo as regras de negócio: estatística, faixas clínicas, prescrições,
-movimentação e motor de alertas.
+63 testes com **pytest**: regras de negócio da Etapa 3 (estatística, faixas clínicas, prescrições, movimentação, motor de
+alertas) e da Etapa 1 (leitura do vídeo, ângulos, repetições, pausas, desvios, eventos, anotação, relatório e a cadeia
+completa com poses sintéticas). O teste com o vídeo real é pulado se o vídeo ou o modelo não existirem.
 
 ```powershell
 .venv\Scripts\python.exe -m pytest
@@ -338,6 +442,9 @@ Os commits seguem o padrão **Conventional Commits**, com uma responsabilidade p
 | `test:` | Testes |
 | `chore:` | Configuração e manutenção |
 | `refactor:` | Mudança de código sem alterar comportamento |
+
+A Etapa 1 foi entregue passo a passo, com escopo e número do passo, por exemplo
+`feat(etapa1-fase-7): detecção de repetições e pausas na série do ângulo do joelho`.
 
 Para adicionar uma nova técnica de detecção, implemente `AnomalyDetector` (em `core/interfaces.py`), registre-a no
 pipeline e ajuste os parâmetros em `config/settings.py`. Para um novo canal de notificação (e-mail, Teams), implemente
