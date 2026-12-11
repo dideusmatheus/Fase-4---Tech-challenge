@@ -22,6 +22,15 @@ MIMIC_DEMO_DIRNAME = "mimic-iv-clinical-database-demo-2.2"
 class PathsConfig:
     data_dir: Path = PROJECT_ROOT / "data"
     output_dir: Path = PROJECT_ROOT / "outputs" / "etapa3"
+    video_output_dir: Path = PROJECT_ROOT / "outputs" / "etapa1"
+
+    @property
+    def videos_dir(self) -> Path:
+        return self.data_dir / "videos"
+
+    @property
+    def models_dir(self) -> Path:
+        return self.data_dir / "models"
 
     @property
     def zip_path(self) -> Path:
@@ -130,6 +139,62 @@ class MovementConfig:
     burst_min_buckets: int = 4
 
 
+# ---------------------------------------------------------------------------- vídeo
+@dataclass(frozen=True)
+class ExerciseSpec:
+    """Um exercício dentro do vídeo e o padrão esperado para o ângulo do joelho.
+
+    O ângulo é o interno quadril-joelho-tornozelo: ~180 graus = joelho estendido, ~90 = flexionado.
+    """
+
+    key: str
+    label: str
+    start_s: float
+    end_s: float
+    kind: str  # "dynamic" (repetições com flexão/extensão) ou "static" (joelho deve ficar estendido)
+    flexion_target_deg: float | None = None  # no pico de flexão o ângulo deve ser <= este valor
+    extension_target_deg: float | None = None  # na extensão o ângulo deve ser >= este valor
+
+
+# Trechos conforme docs/video_exploracao.md (tempos aproximados, margem de ~2 s).
+DEFAULT_EXERCISES: tuple[ExerciseSpec, ...] = (
+    ExerciseSpec("A", "Flexão do joelho deitada (calcanhar deslizando)", 75, 115, "dynamic",
+                 flexion_target_deg=110, extension_target_deg=165),
+    ExerciseSpec("B", "Pressão do joelho contra a toalha e elevação da perna", 143, 190, "static",
+                 extension_target_deg=165),
+    ExerciseSpec("C", "Extensão do joelho sentada", 190, 216, "dynamic",
+                 flexion_target_deg=110, extension_target_deg=160),
+)
+
+
+@dataclass(frozen=True)
+class VideoConfig:
+    video_name: str = "exercicio.mp4"
+    patient_id: int = 9_000_001  # paciente de demonstração (simulado), usado nos alertas
+    exercises: tuple[ExerciseSpec, ...] = DEFAULT_EXERCISES
+    # pose (MediaPipe Pose Landmarker)
+    pose_model_name: str = "pose_landmarker_full.task"
+    pose_model_url: str = (
+        "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
+        "pose_landmarker_full/float16/latest/pose_landmarker_full.task"
+    )
+    frame_stride: int = 2  # analisa 1 a cada N quadros (25 fps -> 12,5 fps)
+    min_visibility: float = 0.5  # pontos abaixo disso são considerados não detectados
+    smoothing_window: int = 5  # janela (em amostras) da mediana que suaviza o ângulo
+    # repetições e pausas
+    min_rep_amplitude_deg: float = 25.0  # variação mínima do ângulo para contar uma repetição
+    max_pause_seconds: float = 8.0  # pausa maior que isso vira desvio
+    min_pause_motion_deg_s: float = 3.0  # abaixo desta velocidade angular o paciente está parado
+    max_angular_velocity_deg_s: float = 150.0  # acima disso o movimento é considerado brusco
+    fatigue_amplitude_drop: float = 0.20  # queda de amplitude entre primeiras e últimas repetições
+    min_reps_for_fatigue: int = 3
+    # YOLOv8 (objetos e área crítica)
+    yolo_model: str = "yolov8n.pt"
+    yolo_confidence: float = 0.4
+    yolo_stride_seconds: float = 1.0  # roda o detector 1 vez por segundo
+    patient_missing_seconds: float = 3.0  # paciente fora de cena por mais que isso vira desvio
+
+
 # ------------------------------------------------------------------------ alertas
 @dataclass(frozen=True)
 class AlertConfig:
@@ -155,4 +220,5 @@ class Settings:
     vitals: VitalsConfig = field(default_factory=VitalsConfig)
     prescriptions: PrescriptionConfig = field(default_factory=PrescriptionConfig)
     movement: MovementConfig = field(default_factory=MovementConfig)
+    video: VideoConfig = field(default_factory=VideoConfig)
     alerts: AlertConfig = field(default_factory=AlertConfig)
