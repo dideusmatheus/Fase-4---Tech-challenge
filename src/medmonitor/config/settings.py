@@ -156,11 +156,12 @@ class ExerciseSpec:
     extension_target_deg: float | None = None  # na extensão o ângulo deve ser >= este valor
 
 
-# Trechos conforme docs/video_exploracao.md (tempos aproximados, margem de ~2 s).
+# Trechos conforme docs/video_exploracao.md (tempos aproximados, margem de ~2 s). O trecho B começa
+# em 153 s, e não em 143 s: antes disso a paciente ainda está posicionando a toalha (validado nos quadros).
 DEFAULT_EXERCISES: tuple[ExerciseSpec, ...] = (
     ExerciseSpec("A", "Flexão do joelho deitada (calcanhar deslizando)", 75, 115, "dynamic",
                  flexion_target_deg=110, extension_target_deg=165),
-    ExerciseSpec("B", "Pressão do joelho contra a toalha e elevação da perna", 143, 190, "static",
+    ExerciseSpec("B", "Pressão do joelho contra a toalha e elevação da perna", 153, 190, "static",
                  extension_target_deg=165),
     ExerciseSpec("C", "Extensão do joelho sentada", 190, 216, "dynamic",
                  flexion_target_deg=110, extension_target_deg=160),
@@ -182,9 +183,13 @@ class VideoConfig:
     )
     frame_stride: int = 2  # analisa 1 a cada N quadros (25 fps -> 12,5 fps)
     min_visibility: float = 0.5  # pontos abaixo disso são considerados não detectados
+    # Pontos além desta fração da imagem (para fora do quadro) são descartados. Em C o tornozelo passa
+    # ~9% da altura quando o joelho dobra: o modelo extrapola e o ângulo é aproximado, mas utilizável.
+    out_of_frame_margin: float = 0.15
+    min_brightness: float = 100.0  # quadros mais escuros (fade/corte; normal ~165) não são analisados
     smoothing_window: int = 5  # janela (em amostras) da mediana que suaviza o ângulo
     # repetições e pausas
-    min_rep_amplitude_deg: float = 25.0  # variação mínima do ângulo para contar uma repetição
+    min_rep_amplitude_deg: float = 35.0  # variação mínima do ângulo para contar uma repetição
     max_pause_seconds: float = 8.0  # pausa maior que isso vira desvio
     pause_tolerance_deg: float = 6.0  # variação máxima do ângulo para considerar o joelho parado
     min_pause_seconds: float = 2.0  # parado por pelo menos isso conta como pausa

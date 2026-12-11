@@ -75,7 +75,7 @@ def test_real_video_exercise_a_has_about_six_repetitions():
     from medmonitor.video.reader import iter_frames
 
     cfg = Settings().video
-    with PoseEstimator(REAL_MODEL, cfg.min_visibility) as estimator:
+    with PoseEstimator(REAL_MODEL, cfg.min_visibility, cfg.min_brightness, cfg.out_of_frame_margin) as estimator:
         poses = list(estimator.estimate_all(iter_frames(REAL_VIDEO, 75, 115, cfg.frame_stride)))
     series = build_angle_series(poses, choose_side(poses, cfg.min_visibility), cfg.min_visibility, cfg.smoothing_window)
     reps = detect_repetitions(series, cfg.min_rep_amplitude_deg)

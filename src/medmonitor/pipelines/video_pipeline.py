@@ -70,7 +70,7 @@ class VideoAnalysisPipeline:
         poses_by_exercise = {}
         with self._stages.stage("🦴", "POSE", f"Localiza quadril, joelho e tornozelo (1 a cada {cfg.frame_stride} quadros)"):
             print("   🦴 Estimando a pose em cada exercício...")
-            with PoseEstimator(pose_model, cfg.min_visibility) as estimator:
+            with PoseEstimator(pose_model, cfg.min_visibility, cfg.min_brightness, cfg.out_of_frame_margin) as estimator:
                 for spec in cfg.exercises:
                     frames = iter_frames(video_path, spec.start_s, spec.end_s, cfg.frame_stride)
                     poses_by_exercise[spec.key] = list(estimator.estimate_all(frames))
