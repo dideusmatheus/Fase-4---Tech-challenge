@@ -1,5 +1,13 @@
+# Etapa 3 - Detecção de anomalias
 pandas>=2.2
 numpy>=1.26
 scikit-learn>=1.4
 matplotlib>=3.8
+
+# Etapa 1 - Análise de vídeo
+opencv-python>=4.9
+mediapipe>=0.10.14
+ultralytics>=8.3
+
+# Testes
 pytest>=8.0
