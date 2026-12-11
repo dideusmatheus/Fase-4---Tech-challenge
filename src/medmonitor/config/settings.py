@@ -184,7 +184,8 @@ class VideoConfig:
     # repetições e pausas
     min_rep_amplitude_deg: float = 25.0  # variação mínima do ângulo para contar uma repetição
     max_pause_seconds: float = 8.0  # pausa maior que isso vira desvio
-    min_pause_motion_deg_s: float = 3.0  # abaixo desta velocidade angular o paciente está parado
+    pause_tolerance_deg: float = 6.0  # variação máxima do ângulo para considerar o joelho parado
+    min_pause_seconds: float = 2.0  # parado por pelo menos isso conta como pausa
     max_angular_velocity_deg_s: float = 150.0  # acima disso o movimento é considerado brusco
     fatigue_amplitude_drop: float = 0.20  # queda de amplitude entre primeiras e últimas repetições
     min_reps_for_fatigue: int = 3
