@@ -264,7 +264,7 @@ class AudioConfig:
         return cls(
             speech_provider=os.getenv("AUDIO_PROVIDER_SPEECH", "aws"),
             nlp_provider=os.getenv("AUDIO_PROVIDER_NLP", "aws"),
-            region=os.getenv("AUDIO_REGION", "us-east-1"),
+            region=os.getenv("AUDIO_REGION") or "us-east-1",
             bucket=os.getenv("AUDIO_BUCKET", ""),
             language=os.getenv("AUDIO_LANGUAGE", "pt-BR"),
             use_medical=boolean("AUDIO_USE_MEDICAL", False),

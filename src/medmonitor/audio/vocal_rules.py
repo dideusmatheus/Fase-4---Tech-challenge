@@ -56,6 +56,7 @@ def evaluate_vocal_features(
         float(features.get("pause_ratio", 0.0)) >= settings.fatigue_pause_ratio
         or float(features.get("mean_pause_s", 0.0)) >= settings.fatigue_pause_seconds,
         float(features.get("speech_rate_proxy_per_min", 0.0)) < settings.fatigue_speech_rate,
+        float(features.get("voiced_ratio", 1.0)) <= settings.fatigue_voiced_ratio,
     )
     if sum(fatigue_indicators) >= 3:
         candidates.append(

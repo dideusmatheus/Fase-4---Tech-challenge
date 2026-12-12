@@ -11,15 +11,16 @@ A numeração segue a ordem do enunciado do desafio:
 | Etapa | Escopo | Status |
 |---|---|---|
 | **1. Análise de Vídeo** | Postura e eventos fora do padrão em vídeos clínicos (MediaPipe como alternativa leve ao OpenPose, e YOLOv8) | **Concluída** |
-| 2. Análise de Áudio | Voz do paciente, transcrição e termos críticos/sentimento com Azure Speech to Text e Azure Text Analytics | Planejada |
+| **2. Análise de Áudio** | Acústica local, transcrição, termos críticos e sentimento com provedores intercambiáveis | **Concluída** |
 | **3. Detecção de Anomalias** | Sinais vitais, evolução de prescrições e movimentação do paciente, com alertas automáticos | **Concluída** |
 
-> **Nota:** as Etapas 1 e 3 rodam 100% local e **não precisam de chave de API**. O Azure só entra na Etapa 2.
+> **Nota:** as Etapas 1 e 3 rodam localmente sem chaves. A Etapa 2 também tem modo local (`--no-cloud`);
+> AWS e Azure são opcionais e só são usados quando configurados.
 
 ## Sumário
 
 - [Etapa 1 - Análise de Vídeo](#etapa-1---análise-de-vídeo-concluída)
-- [Etapa 2 - Análise de Áudio](#etapa-2---análise-de-áudio-planejada)
+- [Etapa 2 - Análise de Áudio](#etapa-2---análise-de-áudio-concluída)
 - [Etapa 3 - Detecção de Anomalias](#etapa-3---detecção-de-anomalias-concluída)
 - [Dataset](#dataset)
 - [Pilha de tecnologia](#pilha-de-tecnologia)
@@ -67,14 +68,57 @@ Fluxo (um comando, 8 etapas impressas no terminal):
 7. **Vídeo anotado:** desenha perna, ângulo, contagem de repetições e faixa vermelha nos trechos com desvio.
 8. **Relatório:** `relatorio_etapa1.md`, gráfico dos ângulos, JSON e CSV.
 
-## Etapa 2 - Análise de Áudio (planejada)
+## Etapa 2 - Análise de Áudio (concluída)
 
-Processa áudios de consultas médicas.
+Processa arquivos de áudio de consultas, cria eventos independentes de modalidade `audio` e envia os eventos ao mesmo
+motor de alertas das demais etapas. A análise acústica e o léxico clínico são locais; transcrição e NLP podem usar
+provedores locais, AWS ou Azure.
 
-- **Alterações vocais** (cansaço, dificuldade respiratória): análise local do sinal de voz, sem Azure.
-- **Azure Speech to Text:** transcrição da fala.
-- **Azure Text Analytics (Azure AI Language):** termos críticos e sentimento sobre o texto transcrito.
-- **Configuração:** exige chave e região do Azure, que devem ficar em um arquivo `.env` (ignorado pelo git).
+- **Acústica local:** energia RMS, pausas, taxa de fala aproximada, f0, jitter, shimmer, HNR e intensidade relativa.
+- **Termos clínicos:** léxico pt-BR normalizado sem distinção de acentos ou caixa, com posições no texto.
+- **Sentimento e frases-chave:** léxico local ou serviço NLP selecionado.
+- **Privacidade:** `--no-cloud` impede chamadas remotas; o relatório informa se áudio ou transcrição saíram da máquina.
+- **Limitação das regras:** características acústicas são heurísticas de triagem, não critérios diagnósticos; o proxy de
+  taxa de fala e os limiares precisam de validação com dados representativos.
+
+### Execução local
+
+Coloque o áudio em `data/audio/` ou passe um caminho completo. O modo abaixo não exige credenciais nem envia áudio à nuvem:
+
+```powershell
+.venv\Scripts\python.exe pipeline_etapa2.py --audio data/audio/consulta.wav --no-cloud
+```
+
+Esse modo executa acústica e léxico local; sem um provedor de fala local, a transcrição fica explicitamente marcada como
+não realizada. Para transcrever localmente, instale o extra Whisper (o primeiro uso pode baixar o modelo):
+
+```powershell
+.venv\Scripts\python.exe -m pip install ".[whisper]"
+.venv\Scripts\python.exe pipeline_etapa2.py --audio data/audio/consulta.wav --no-cloud --provider-speech whisper
+```
+
+`--provider-nlp local` é equivalente ao léxico local. O áudio original deve permanecer fora do Git; `data/` e `outputs/`
+são ignorados pelas regras do repositório.
+
+### Provedores de nuvem
+
+Copie `.env.example` para `.env` e preencha apenas os valores locais; `.env` é ignorado pelo Git. Para AWS, instale o
+extra `.[aws]`, configure as credenciais pela cadeia padrão do boto3 (perfil, variáveis de ambiente ou IAM role) e
+defina `AUDIO_BUCKET`. Para Azure, instale `.[azure]` e preencha as chaves/endpoint da Speech e Language.
+
+```powershell
+Copy-Item .env.example .env
+.venv\Scripts\python.exe -m pip install ".[aws]"
+.venv\Scripts\python.exe pipeline_etapa2.py --audio data/audio/consulta.wav
+```
+
+Os provedores são escolhidos por `AUDIO_PROVIDER_SPEECH` e `AUDIO_PROVIDER_NLP` no `.env`, ou pelas flags
+`--provider-speech` e `--provider-nlp`; trocar de nuvem não exige alterar detectores ou pipelines. `--language`,
+`--output-dir`, `--data-dir` e `--replay-delay` também estão disponíveis.
+
+Para pt-BR, o caminho AWS usa Transcribe padrão e Comprehend padrão (sentimento/frases-chave), com vocabulário clínico
+configurável e léxico local. Transcribe Medical é restrito a en-US/es-US; Comprehend Medical só faz extração médica em
+inglês. A opção médica não deve ser ativada para pt-BR.
 
 ## Etapa 3 - Detecção de Anomalias (concluída)
 
@@ -121,6 +165,7 @@ O download é automático: se `data/` não existir, o pipeline baixa o zip, extr
 | Python | Linguagem | 3.12 |
 | pandas | Manipulação de séries temporais e tabelas | 3.1.2 |
 | NumPy | Cálculo numérico | 2.5.5 |
+| soundfile | Decodificação e resampling do áudio local | 0.14.0 |
 | scikit-learn | Isolation Forest (detecção multivariada) | 1.10.0 |
 | matplotlib | Gráficos por paciente e dos ângulos (backend sem janela) | 3.11.2 |
 | OpenCV | Leitura do vídeo e vídeo anotado | 5.1.0 |
@@ -128,7 +173,8 @@ O download é automático: se `data/` não existir, o pipeline baixa o zip, extr
 | Ultralytics YOLOv8 (PyTorch, CPU) | Pessoas e objetos em cena (`yolov8n`) | 8.4.234 |
 | pytest | Testes unitários | 9.2.0 |
 
-Dependências declaradas em [requirements.txt](requirements.txt); configuração do pytest em [pyproject.toml](pyproject.toml).
+AWS, Azure e faster-whisper são extras opcionais (`.[aws]`, `.[azure]`, `.[whisper]`). Dependências-base em
+[requirements.txt](requirements.txt); configuração do pytest e extras em [pyproject.toml](pyproject.toml).
 
 ## Arquitetura
 
@@ -168,10 +214,12 @@ Decisões de projeto:
 ```
 Fase-4---Tech-challenge/
 ├── pipeline_etapa1.py            # ponto de entrada: roda a Etapa 1 (vídeo) inteira
+├── pipeline_etapa2.py            # ponto de entrada: roda a Etapa 2 (áudio)
 ├── pipeline_etapa3.py            # ponto de entrada: roda a Etapa 3 inteira
 ├── requirements.txt              # dependências
 ├── pyproject.toml                # configuração do pytest e metadados
 ├── .gitignore
+├── .env.example                  # exemplo sem credenciais
 ├── src/
 │   └── medmonitor/
 │       ├── config/
@@ -189,6 +237,7 @@ Fase-4---Tech-challenge/
 │       │   ├── prescriptions.py  # prescrições: dose, unidade, via
 │       │   └── movement.py       # movimentação: reposicionamento e mobilidade
 │       ├── detectors/
+│       │   ├── audio_detector.py        # eventos vocais, provedores injetados e guarda de nuvem
 │       │   ├── vitals_rules.py          # faixas clínicas
 │       │   ├── vitals_zscore.py         # z-score robusto vs. linha de base do paciente
 │       │   ├── vitals_multivariate.py   # Isolation Forest
@@ -209,22 +258,30 @@ Fase-4---Tech-challenge/
 │       │   ├── viewer.py         # janela ao vivo (OpenCV)
 │       │   ├── results.py        # ExerciseResult (estrutura compartilhada)
 │       │   └── report.py         # gráfico, JSON, CSV e relatorio_etapa1.md
+│       ├── audio/
+│       │   ├── acoustic.py       # decodificação e features acústicas locais
+│       │   ├── ports.py          # contratos de transcrição e análise textual
+│       │   ├── terms.py          # léxico pt-BR e posições dos termos
+│       │   └── providers/        # AWS, Azure, Whisper local e léxico local
 │       ├── reporting/
+│       │   ├── audio_writer.py   # relatório e artefatos da Etapa 2
 │       │   ├── writer.py         # relatório .md, CSV e JSON de resumo
 │       │   ├── plots.py          # linha do tempo por paciente
 │       │   └── labels.py         # rótulos legíveis dos tipos de evento
 │       └── pipelines/
+│           ├── audio_pipeline.py    # orquestra a Etapa 2
 │           ├── anomaly_pipeline.py  # orquestra as 8 etapas da Etapa 3
 │           ├── video_pipeline.py    # orquestra as 8 etapas da Etapa 1
 │           └── console.py           # formatação de terminal compartilhada
+├── docs/audio_arquitetura.md     # fluxo e equivalência Azure/AWS
 ├── docs/video_exploracao.md      # vídeo escolhido, fonte, trechos e decisões
-├── tests/                        # 69 testes (pytest)
+├── tests/                        # 95 testes (pytest)
 ├── data/
 │   ├── raw/mimic-iv-clinical-database-demo-2.2/   # MIMIC-IV Demo (versionado, licença ODbL)
 │   ├── videos/exercicio.mp4                       # vídeo analisado (versionado; veja o aviso de direitos)
 │   └── models/                                    # modelos de IA, baixados sozinhos (ignorado pelo git)
 ├── docs/demo/exercicio_anotado.mp4               # vídeo anotado gerado pela Etapa 1 (versionado)
-└── outputs/etapa1/, etapa3/      # resultados gerados a cada execução (ignorado pelo git)
+└── outputs/etapa1/, etapa2/, etapa3/ # resultados gerados (ignorados pelo git)
 ```
 
 ## Começando
@@ -285,9 +342,9 @@ Opções:
 
 A execução completa da Etapa 3 leva cerca de 5 segundos.
 
-> **Aviso (Windows):** em algumas máquinas, o Controle de Aplicativo do Windows bloqueia na primeira importação
-> DLLs de bibliotecas como scikit-learn e Pillow (erro "uma política de Controle de Aplicativo bloqueou este arquivo").
-> Se acontecer, execute o comando novamente; em geral passa na segunda ou terceira tentativa.
+> **Aviso (Windows):** se o Controle de Aplicativos bloquear uma DLL/extensão nativa, repetir a execução não resolve a
+> política. Consulte o log **CodeIntegrity/Operational** e use um pacote aprovado ou ajuste a política somente se você
+> administra o dispositivo e aceita a redução de proteção.
 
 ## Como funcionam os detectores
 
@@ -406,6 +463,17 @@ Etapa 1, em `outputs/etapa1/` (ignorado pelo git):
 | `exercicio_anotado.mp4` | Vídeo com perna, ângulo, repetições e desvios desenhados (reescrito a cada execução; uma cópia fixa está em `docs/demo/`) |
 | `desvios.csv`, `alerts.jsonl`, `summary.json` | Desvios, alertas e contagens consolidadas |
 
+Etapa 2, em `outputs/etapa2/` (ignorado pelo git):
+
+| Arquivo | Conteúdo |
+|---|---|
+| `relatorio_etapa2.md` | Arquivo, duração, provedores, limiares, termos, sentimento, alertas e privacidade |
+| `transcricao.json` | Texto, idioma, provedor e segmentos (ou indicação de não transcrição) |
+| `eventos_voz.csv` | Eventos acústicos, termos críticos e sentimento |
+| `alerts.jsonl` | Alertas processados pelo motor compartilhado |
+| `summary.json` | Contagens, provedores e envio de dados |
+| `features_acusticas.json` | Features medidas e limiares usados |
+
 Etapa 3, em `outputs/etapa3/` (ignorado pelo git):
 
 | Arquivo | Conteúdo |
@@ -418,6 +486,11 @@ Etapa 3, em `outputs/etapa3/` (ignorado pelo git):
 
 ## Limitações conhecidas
 
+- **Áudio (Etapa 2):** heurísticas acústicas e léxico são experimentais e não substituem avaliação clínica; a taxa de
+  fala acústica é um proxy de picos de energia. A extração de f0/jitter/shimmer depende da qualidade do sinal.
+- O modo local sem `--provider-speech whisper` gera os artefatos acústicos e de alertas, mas não transcreve.
+- AWS Transcribe Medical e Comprehend Medical têm as limitações de idioma descritas acima; testes automatizados usam
+  clientes fake e não validam a qualidade clínica dos serviços.
 - O demo tem 100 pacientes e sinais vitais **horários**, não ondas contínuas.
 - Os limiares são genéricos de UTI adulta e não substituem protocolos institucionais.
 - Movimentação vem de registros de enfermagem (proxy): "sem reposicionamento registrado" indica ausência de registro,
@@ -435,13 +508,26 @@ Etapa 3, em `outputs/etapa3/` (ignorado pelo git):
 
 ## Testes
 
-69 testes com **pytest**: regras de negócio da Etapa 3 (estatística, faixas clínicas, prescrições, movimentação, motor de
-alertas) e da Etapa 1 (leitura do vídeo, ângulos, repetições, pausas, desvios, eventos, anotação, relatório e a cadeia
-completa com poses sintéticas). O teste com o vídeo real é pulado se o vídeo ou o modelo não existirem.
+95 testes com **pytest**: regras de negócio das Etapas 1 e 3 e testes da Etapa 2 para contratos, acústica, léxico,
+eventos, guardas de privacidade, provedores fake, fixtures AWS e pipeline local. Nenhum teste chama serviços de nuvem.
 
 ```powershell
 .venv\Scripts\python.exe -m pytest
 ```
+
+## Alternativas gratuitas de nuvem e execução local
+
+- **Google Cloud:** Speech-to-Text e Natural Language oferecem franquias gratuitas; há suporte a pt-BR.
+- **Microsoft Azure:** Speech no plano F0 e Text Analytics oferecem franquias gratuitas; é o provedor do enunciado original.
+- **AWS Free Tier:** a referência do desafio cita 60 minutos/mês de Transcribe e 50 mil unidades/mês de Comprehend por
+  12 meses.
+- **IBM Watson:** planos Lite de Speech to Text e Natural Language Understanding com limites mensais reduzidos.
+- **Hugging Face Inference API:** pode oferecer crédito mensal gratuito para Whisper e modelos de NLP.
+- **Local e sem custo por chamada:** faster-whisper, Whisper.cpp, Vosk, spaCy com léxico próprio e Ollama; opção preferível
+  quando houver dados de pacientes.
+
+> Franquias e preços mudam com frequência. Consulte as páginas oficiais de preços antes de fixar números em relatórios
+> ou assumir que um plano gratuito continua disponível.
 
 ## Contribuição
 

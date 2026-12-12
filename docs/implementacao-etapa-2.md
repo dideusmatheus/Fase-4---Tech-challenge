@@ -4,7 +4,7 @@
 Repositório: https://github.com/dideusmatheus/Fase-4---Tech-challenge
 Projeto: MedMonitor — monitoramento multimodal de pacientes (FIAP Pós Tech, Fase 4).
 Stack: Python 3.12, pandas, NumPy, scikit-learn, OpenCV, MediaPipe, Ultralytics YOLOv8, pytest.
-Estado atual: Etapas 1 (vídeo) e 3 (anomalias) concluídas; Etapa 2 (áudio) apenas planejada no README.
+Estado atual: Etapas 1 (vídeo), 2 (áudio) e 3 (anomalias) concluídas neste branch.
 Padrões já existentes que você DEVE respeitar:
 - Arquitetura em camadas em src/medmonitor/ (config, core, data, preprocessing, detectors, alerts, video, reporting, pipelines).
 - Contratos em core/interfaces.py: AnomalyDetector, AlertChannel.
@@ -12,7 +12,7 @@ Padrões já existentes que você DEVE respeitar:
 - alerts/engine.py já prioriza, deduplica e atribui destinatários.
 - Limiares centralizados em config/settings.py.
 - pipelines/video_pipeline.py é o modelo de orquestração a ser espelhado.
-- 69 testes em tests/ com pytest; nada pode quebrar.
+- 95 testes em tests/ com pytest (69 de linha de base + 26 de áudio); nada pode quebrar.
 
 ## OBJETIVO
 Implementar a Etapa 2 do enunciado:
@@ -46,7 +46,7 @@ Executar a implementação de forma incremental, priorizando primeiro o fluxo lo
 
 ### Fase 1 — Contratos, domínio e configuração
 - Implementar os eventos e a modalidade de áudio, as portas e DTOs independentes de SDK e as exceções próprias.
-- Adicionar configurações de áudio com padrões seguros para execução local, sem credenciais e sem importações de provedores.
+- Adicionar configurações de áudio com modo local explícito (`--no-cloud`), sem credenciais nem importações de provedores.
 - Implementar e testar a fábrica de provedores com importação tardia e erro explícito para nomes inválidos.
 
 **Passos relacionados:** 1, 2 e 3; estrutura inicial do passo 10.
@@ -259,3 +259,19 @@ Adicionar uma nota de que os limites mudam com frequência e devem ser conferido
 
 ## FORMATO DA ENTREGA
 Entregue o código em arquivos completos e prontos para colar, na ordem dos passos, com um resumo final do que foi criado e de como rodar em modo local e em modo AWS.
+
+## REGISTRO DA EXECUÇÃO
+
+| Fase | Commit | Resultado e validação |
+|---|---|---|
+| 0 — Preparação e linha de base | `4a297c4` | Plano registrado; suíte original: 69 testes passando. |
+| 1 — Contratos, domínio e configuração | `948c3b6` | DTOs, portas, erros, registry e configuração; 73 testes passando. |
+| 2 — Capacidades locais e análise | `9a31e7a` | Acústica, termos, regras vocais e léxico local; 77 testes passando. |
+| 3 — Detector e fluxo sem nuvem | `3417618` | Eventos, detector, guardas de custo/privacidade e testes fake; 81 testes passando. |
+| 4 — Adaptadores de provedores | `0a536a1` | AWS, Azure e Whisper lazy; adapters testados sem rede; 91 testes passando. |
+| 5 — Pipeline, CLI e relatórios | `bbe62a9` | CLI, pipeline, seis artefatos e execução local sintética; 95 testes passando. |
+| 6 — Regressão, documentação e aceite | Este commit | README, arquitetura e registro final; suíte completa: 95 testes; AWS/Azure sem chamadas reais. |
+
+O teste de aceitação local executou `pipeline_etapa2.py` com WAV sintético e `--no-cloud`, sem credenciais, e verificou
+a criação de `relatorio_etapa2.md`, `transcricao.json`, `eventos_voz.csv`, `alerts.jsonl`, `summary.json` e
+`features_acusticas.json`.
