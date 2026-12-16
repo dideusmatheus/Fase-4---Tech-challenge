@@ -39,26 +39,24 @@ A numeração segue a ordem do enunciado do desafio:
 Analisa um vídeo de fisioterapia (exercícios de joelho no pós-operatório), mede a postura em cada quadro, compara com o
 padrão esperado de cada exercício e gera alertas e um relatório automático com os desvios.
 
-**Vídeo usado:** CUHNHS, *Early knee exercises - part 1* ([YouTube](https://www.youtube.com/watch?v=AmpUL3sOz5g), 2020,
-3 min 52 s, câmera fixa, vista lateral). Licença padrão do YouTube: uso acadêmico, com citação.
+**Vídeo usado:** Tone and Tighten, *BEST Knee Strengthening Exercises for Beginners*
+([YouTube](https://www.youtube.com/watch?v=rsSV_lqbEVo), 2026, 11 min 39 s). Licença padrão do YouTube: uso acadêmico,
+com citação. Os trechos analisados estão em [docs/video_exploracao.md](docs/video_exploracao.md).
 
-> **Aviso de direitos:** o arquivo `data/videos/exercicio.mp4` e o vídeo anotado (`docs/demo/exercicio_anotado.mp4`, derivado
-> dele) estão no repositório **por decisão do autor**, apenas para que a banca reproduza a análise. Os direitos são do CUHNHS
-> (Cambridge University Hospitals NHS); a licença padrão do YouTube não autoriza redistribuição. Quem reutilizar o
-> repositório deve removê-los ou obter permissão do canal.
-
-Os trechos analisados estão em [docs/video_exploracao.md](docs/video_exploracao.md).
+> **Aviso de direitos:** estão no repositório **por decisão do autor**, para que a banca reproduza a análise, o vídeo
+> analisado (`data/videos/exercicio2.mp4`) e o anotado (`docs/demo/exercicio_anotado.mp4`), do canal Tone and Tighten, e o
+> vídeo da primeira versão (`data/videos/exercicio.mp4`), do canal CUHNHS. A licença padrão do YouTube não autoriza
+> redistribuição. Quem reutilizar o repositório deve removê-los ou obter permissão dos canais.
 
 | Exercício | Trecho | Tipo | Padrão esperado |
 |---|---|---|---|
-| A - flexão do joelho deitada (calcanhar deslizando) | 75-115 s | dinâmico | flexão até 110° e extensão a partir de 165° |
-| B - pressão do joelho na toalha e elevação da perna | 153-190 s | estático | joelho estendido (a partir de 150°) |
-| C - extensão do joelho sentada | 190-216 s | dinâmico | flexão até 110° e extensão a partir de 160° |
+| A - agachamento na cadeira | 106-166 s | dinâmico | flexão até 100° e extensão a partir de 160° |
+| B - elevação da perna estendida | 600-656 s | estático | joelho estendido (a partir de 145°) |
 
 Fluxo (um comando, 8 etapas impressas no terminal):
 
 1. **Vídeo e modelos:** confere o vídeo e baixa o que faltar (modelo de pose do MediaPipe, pesos do YOLOv8n).
-2. **Pose:** MediaPipe Pose Landmarker extrai 33 pontos do corpo (1 quadro a cada 2); ignora quadros escuros (fade) e pontos muito fora da imagem.
+2. **Pose:** MediaPipe Pose Landmarker extrai 33 pontos do corpo (1 quadro a cada 2); ignora quadros escuros (fade) e pontos muito fora da imagem, e detecta cortes de câmera (repetições interrompidas por um corte são descartadas).
 3. **Ângulos e repetições:** ângulo do joelho (quadril-joelho-tornozelo, 180° = esticado) da perna mais visível,
    suavizado por mediana móvel; picos e vales definem as repetições e as pausas.
 4. **Cena:** YOLOv8n confirma a presença do paciente (e de objetos) 1 vez por segundo.
@@ -278,7 +276,7 @@ Fase-4---Tech-challenge/
 ├── tests/                        # 95 testes (pytest)
 ├── data/
 │   ├── raw/mimic-iv-clinical-database-demo-2.2/   # MIMIC-IV Demo (versionado, licença ODbL)
-│   ├── videos/exercicio.mp4                       # vídeo analisado (versionado; veja o aviso de direitos)
+│   ├── videos/exercicio2.mp4                      # vídeo analisado (versionado; veja o aviso de direitos)
 │   └── models/                                    # modelos de IA, baixados sozinhos (ignorado pelo git)
 ├── docs/demo/exercicio_anotado.mp4               # vídeo anotado gerado pela Etapa 1 (versionado)
 └── outputs/etapa1/, etapa2/, etapa3/ # resultados gerados (ignorados pelo git)
@@ -290,8 +288,8 @@ Fase-4---Tech-challenge/
 
 - Python 3.12 (testado nesta versão; versões muito recentes podem não ter pacotes prontos para as bibliotecas de ML)
 - Acesso à internet na primeira execução (Etapa 3: ~16 MB do dataset; Etapa 1: ~9 MB do modelo de pose e ~6 MB dos pesos do YOLOv8n)
-- O MIMIC-IV Demo e o vídeo da Etapa 1 já vêm no repositório (`data/`); não é preciso baixar nada além dos modelos de IA,
-  que a pipeline baixa sozinha. Fonte e trechos do vídeo: [docs/video_exploracao.md](docs/video_exploracao.md)
+- O MIMIC-IV Demo e o vídeo da Etapa 1 já vêm no repositório (`data/`); só os modelos de IA são baixados, pela própria
+  pipeline. Fonte e trechos do vídeo: [docs/video_exploracao.md](docs/video_exploracao.md)
 
 ### Instalação
 
@@ -417,17 +415,15 @@ Alertas de prescrição também notificam a **Farmácia clínica**.
 
 | Exercício | Perna | Repetições | Joelho (mín. a máx.) | Desvios |
 |---|---|---|---|---|
-| A - flexão deitada | direita | 6 (amplitude média 135°) | 37° a 180° | 0 |
-| B - pressão na toalha (estático) | direita | - | 163° a 180° (permaneceu estendido) | 0 |
-| C - extensão sentada | esquerda | 3 (amplitude média 69°) | 103° a 176° | 0 |
+| A - agachamento na cadeira | esquerda | 12 | 74° a 174° | 0 |
+| B - elevação da perna (estático) | esquerda | - | 135° a 177° (quedas curtas, abaixo de 2 s) | 0 |
 
-O vídeo é uma demonstração correta, feita por uma modelo saudável: **0 desvios e 0 alertas é o resultado esperado**, e
-mostra que as regras não geram falso alarme. As regras de desvio e a cadeia até o alerta são exercitadas nos testes com
-poses sintéticas (sessão saudável, fadiga, flexão curta). Paciente presente em 141/141 amostras do YOLOv8.
+O vídeo mostra um profissional executando os exercícios corretamente: **0 desvios e 0 alertas é o resultado esperado**. As
+regras de desvio e a cadeia até o alerta são exercitadas nos testes com poses sintéticas (sessão saudável, fadiga, flexão
+curta). Pessoa presente em 116/116 amostras do YOLOv8.
 
-Validação contra os quadros reais: os ângulos medidos conferem com as imagens (ex.: 175° com a perna esticada, 107° dobrada) e
-a inspeção revelou três artefatos que foram corrigidos: quadros escuros do fade geravam poses erradas, o início do
-exercício B era a preparação da toalha, e o tornozelo cortado pelo quadro em C gerava um ângulo falso.
+Validação contra os quadros reais: a inspeção revelou que um corte de câmera criava uma repetição falsa (agora
+descartada) e que, na elevação da perna, a escolha automática da perna dependia de um empate (agora fixada).
 
 ### Etapa 3 - Detecção de anomalias
 
@@ -497,18 +493,18 @@ Etapa 3, em `outputs/etapa3/` (ignorado pelo git):
   não prova de imobilidade.
 - Leituras isoladas e fisiologicamente suspeitas (ex.: SpO2 98 -> 50 -> 100 em 2 h) podem ser artefato de sensor; ficam
   como "confirmar" (ALTA), nunca CRÍTICA.
-- **Vídeo (Etapa 1):** só uma perna aparece por inteiro (vista lateral), então a simetria entre pernas não é calculável; o
-  ângulo é 2D e subestima rotações fora do plano; em C o tornozelo sai do quadro quando o joelho dobra (só ~60% dos
-  quadros têm ângulo válido) e o valor é extrapolado pelo modelo, portanto aproximado.
+- **Vídeo (Etapa 1):** uma perna é analisada por vez (vista lateral), sem cálculo de simetria; o ângulo é 2D e subestima
+  rotações fora do plano; o vídeo é editado, então cortes de câmera podem descartar repetições, e o modelo às vezes
+  confunde os dois joelhos por instantes.
 - **YOLOv8** usa as classes COCO: detecta pessoas e móveis (a cadeira chegou a ser classificada como mesa), mas não
   instrumentos cirúrgicos nem uma "área crítica" de centro cirúrgico; aqui confirma a presença do paciente.
-- O paciente do vídeo (id `9000001`) e o horário da sessão são **declarados** para a demonstração; o vídeo não traz dados clínicos.
+- O "paciente" do vídeo (id `9000001`) e o horário da sessão são **declarados** para a demonstração; o vídeo não traz dados clínicos.
 - O dataset não tem rótulos de anomalia, então não há métricas supervisionadas (precisão/recall). A validação foi
   qualitativa, conferindo alertas de exemplo contra os dados brutos.
 
 ## Testes
 
-95 testes com **pytest**: regras de negócio das Etapas 1 e 3 e testes da Etapa 2 para contratos, acústica, léxico,
+97 testes com **pytest**: regras de negócio das Etapas 1 e 3 e testes da Etapa 2 para contratos, acústica, léxico,
 eventos, guardas de privacidade, provedores fake, fixtures AWS e pipeline local. Nenhum teste chama serviços de nuvem.
 
 ```powershell
