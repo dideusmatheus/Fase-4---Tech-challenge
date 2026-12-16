@@ -24,10 +24,11 @@ Para baixar de novo: `python -m yt_dlp -f "bv*[height<=720][vcodec^=avc1]+ba[ext
 | 1:46 - 2:46 | Agachamento na cadeira | **Analisado (A)**: vista lateral, ciclos claros de flexão do joelho |
 | 3:00 - 3:55 | Extensão terminal do joelho | Não usado: câmera quase de frente |
 | 4:05 - 5:05 | Elevação lateral da perna | Não usado: vista de frente |
-| 5:15 - 6:15 | Levantamento terra em uma perna | Não usado: o joelho quase não se move |
-| 6:30 - 8:35 | Ponte de glúteos e concha | Não usado: joelho parado |
+| 5:16 - 6:17 | Levantamento terra em uma perna | **Analisado (B)** pelo ângulo do quadril da perna de apoio |
+| 6:30 - 7:00 | Ponte de glúteos (duas pernas) | **Analisado (C)** pelo ângulo do quadril |
+| 7:00 - 8:35 | Ponte em uma perna e concha | Não usado |
 | 8:50 - 9:45 | Prancha lateral | Não usado |
-| 10:00 - 10:56 | Elevação da perna estendida | **Analisado (B)**: o joelho deve permanecer estendido |
+| 10:00 - 10:56 | Elevação da perna estendida | **Analisado (D)**: o joelho deve permanecer estendido; as elevações são contadas pelo quadril |
 
 ## Observações da conferência nos quadros
 

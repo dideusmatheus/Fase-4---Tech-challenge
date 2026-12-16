@@ -48,17 +48,21 @@ com citação. Os trechos analisados estão em [docs/video_exploracao.md](docs/v
 > vídeo da primeira versão (`data/videos/exercicio.mp4`), do canal CUHNHS. A licença padrão do YouTube não autoriza
 > redistribuição. Quem reutilizar o repositório deve removê-los ou obter permissão dos canais.
 
-| Exercício | Trecho | Tipo | Padrão esperado |
+| Exercício | Trecho | Ângulo avaliado | Padrão esperado |
 |---|---|---|---|
-| A - agachamento na cadeira | 106-166 s | dinâmico | flexão até 100° e extensão a partir de 160° |
-| B - elevação da perna estendida | 600-656 s | estático | joelho estendido (a partir de 145°) |
+| A - agachamento na cadeira | 106-166 s | joelho | flexão até 100° e extensão a partir de 160° |
+| B - levantamento terra em uma perna | 316-377 s | quadril | flexão até 130° e extensão a partir de 150° |
+| C - ponte de glúteos | 390-420 s | quadril | subida a partir de 160° e descida até 145° |
+| D - elevação da perna estendida | 600-656 s | joelho (conta pelo quadril) | joelho estendido (a partir de 145°) |
+
+Um **contador de repetições** aparece em todos os exercícios, na janela ao vivo e no vídeo anotado.
 
 Fluxo (um comando, 8 etapas impressas no terminal):
 
 1. **Vídeo e modelos:** confere o vídeo e baixa o que faltar (modelo de pose do MediaPipe, pesos do YOLOv8n).
 2. **Pose:** MediaPipe Pose Landmarker extrai 33 pontos do corpo (1 quadro a cada 2); ignora quadros escuros (fade) e pontos muito fora da imagem, e detecta cortes de câmera (repetições interrompidas por um corte são descartadas).
-3. **Ângulos e repetições:** ângulo do joelho (quadril-joelho-tornozelo, 180° = esticado) da perna mais visível,
-   suavizado por mediana móvel; picos e vales definem as repetições e as pausas.
+3. **Ângulos e repetições:** ângulo do joelho (quadril-joelho-tornozelo) ou do quadril (ombro-quadril-joelho), conforme o
+   exercício (180° = estendido), suavizado por mediana móvel; picos e vales definem as repetições e as pausas.
 4. **Cena:** YOLOv8n confirma a presença do paciente (e de objetos) 1 vez por segundo.
 5. **Desvios:** regras comparam com o padrão esperado.
 6. **Alertas:** os desvios viram `AnomalyEvent` (modalidade `video`) e passam pelo **mesmo motor de alertas** da Etapa 3;
@@ -249,6 +253,7 @@ Fase-4---Tech-challenge/
 │       │   ├── pose.py           # MediaPipe: download do modelo e 33 pontos por quadro
 │       │   ├── angles.py         # ângulo do joelho, perna visível, suavização, velocidade
 │       │   ├── repetitions.py    # repetições (picos/vales) e pausas
+│       │   ├── analysis.py       # análise de um exercício (usada no resultado e no contador ao vivo)
 │       │   ├── objects.py        # YOLOv8: pessoas, objetos e ausência do paciente
 │       │   ├── deviations.py     # regras de desvio por exercício
 │       │   ├── events.py         # desvio -> AnomalyEvent (modalidade video)
@@ -413,14 +418,16 @@ Alertas de prescrição também notificam a **Farmácia clínica**.
 
 ### Etapa 1 - Análise de vídeo
 
-| Exercício | Perna | Repetições | Joelho (mín. a máx.) | Desvios |
-|---|---|---|---|---|
-| A - agachamento na cadeira | esquerda | 12 | 74° a 174° | 0 |
-| B - elevação da perna (estático) | esquerda | - | 135° a 177° (quedas curtas, abaixo de 2 s) | 0 |
+| Exercício | Repetições | Ângulo (mín. a máx.) | Desvios |
+|---|---|---|---|
+| A - agachamento na cadeira | 12 | joelho 74° a 174° | 0 |
+| B - levantamento terra em uma perna | 11 | quadril 66° a 178° | 0 |
+| C - ponte de glúteos | 7 | quadril 124° a 179° | 0 |
+| D - elevação da perna estendida | 16 | joelho 135° a 177° (quedas curtas, abaixo de 2 s) | 0 |
 
 O vídeo mostra um profissional executando os exercícios corretamente: **0 desvios e 0 alertas é o resultado esperado**. As
 regras de desvio e a cadeia até o alerta são exercitadas nos testes com poses sintéticas (sessão saudável, fadiga, flexão
-curta). Pessoa presente em 116/116 amostras do YOLOv8.
+curta). Pessoa presente em 205/205 amostras do YOLOv8.
 
 Validação contra os quadros reais: a inspeção revelou que um corte de câmera criava uma repetição falsa (agora
 descartada) e que, na elevação da perna, a escolha automática da perna dependia de um empate (agora fixada).
@@ -504,7 +511,7 @@ Etapa 3, em `outputs/etapa3/` (ignorado pelo git):
 
 ## Testes
 
-97 testes com **pytest**: regras de negócio das Etapas 1 e 3 e testes da Etapa 2 para contratos, acústica, léxico,
+102 testes com **pytest**: regras de negócio das Etapas 1 e 3 e testes da Etapa 2 para contratos, acústica, léxico,
 eventos, guardas de privacidade, provedores fake, fixtures AWS e pipeline local. Nenhum teste chama serviços de nuvem.
 
 ```powershell
