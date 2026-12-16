@@ -23,6 +23,7 @@ dist/
 !/data/videos/
 /data/videos/*
 !/data/videos/exercicio.mp4
+!/data/videos/exercicio2.mp4
 !/data/videos/exercicio_info.txt
 /outputs/
 
@@ -34,6 +35,7 @@ dist/
 *.avi
 *.mov
 !/data/videos/exercicio.mp4
+!/data/videos/exercicio2.mp4
 !/docs/demo/exercicio_anotado.mp4
 *.wav
 *.mp3
