@@ -20,6 +20,7 @@ class AngleSeries:
     raw_deg: np.ndarray
     angle_deg: np.ndarray  # suavizado
     velocity_deg_s: np.ndarray  # derivada do ângulo suavizado (sinal: + = estendendo)
+    jumps_s: tuple[float, ...] = ()  # instantes em que um corte de câmera fez o ângulo saltar
 
     def __len__(self) -> int:
         return len(self.times_s)
@@ -55,7 +56,8 @@ def choose_side(poses: Sequence[PoseFrame], min_visibility: float) -> str:
 
 
 def build_angle_series(
-    poses: Sequence[PoseFrame], side: str, min_visibility: float = 0.5, smoothing_window: int = 5
+    poses: Sequence[PoseFrame], side: str, min_visibility: float = 0.5, smoothing_window: int = 5,
+    cut_jump_deg: float = 20.0,
 ) -> AngleSeries:
     hip, knee, ankle = LEG_JOINTS[side]
     times = np.array([p.time_s for p in poses], dtype=float)
@@ -69,7 +71,12 @@ def build_angle_series(
     median = pd.Series(raw).rolling(smoothing_window, center=True, min_periods=1).median()
     smooth = np.where(np.isnan(raw), np.nan, median.to_numpy())  # não inventa ângulo sem perna visível
     velocity = _derivative(times, smooth)
-    return AngleSeries(side, times, raw, smooth, velocity)
+    jumps = []
+    for i in range(1, len(poses)):
+        if poses[i].cut and abs(raw[i] - raw[i - 1]) >= cut_jump_deg:  # NaN nunca passa
+            jumps.append(float(times[i]))
+            velocity[max(i - 3, 0) : i + 3] = np.nan  # a "velocidade" do salto não é movimento
+    return AngleSeries(side, times, raw, smooth, velocity, tuple(jumps))
 
 
 def _derivative(times: np.ndarray, values: np.ndarray) -> np.ndarray:

@@ -77,6 +77,8 @@ def detect_repetitions(series: AngleSeries, min_amplitude_deg: float) -> list[Re
         before = pivots[k - 1][0] if k > 0 else 0
         after = pivots[k + 1][0] if k + 1 < len(pivots) else len(angles) - 1
         extension = float(max(angles[before], angles[after]))
+        if any(times[before] < jump <= times[after] for jump in series.jumps_s):
+            continue  # corte de câmera no meio: parte do movimento foi editada
         window = slice(before, after + 1)
         speeds = np.abs(velocity[window])
         repetitions.append(

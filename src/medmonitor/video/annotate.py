@@ -93,7 +93,7 @@ def draw_live(image: np.ndarray, pose: PoseFrame, spec: ExerciseSpec, min_visibi
     canvas = image.copy()
     status = "pessoa nao detectada"
     if pose.landmarks is not None:
-        side = max(LEG_JOINTS, key=lambda name: pose.landmarks[list(LEG_JOINTS[name]), 2].mean())
+        side = spec.side or max(LEG_JOINTS, key=lambda name: pose.landmarks[list(LEG_JOINTS[name]), 2].mean())
         joints = list(LEG_JOINTS[side])
         if np.all(pose.landmarks[joints, 2] >= min_visibility):
             hip, knee, ankle = (pose.landmarks[j, :2] for j in joints)

@@ -35,7 +35,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Etapa 1 - Análise de Vídeo")
     parser.add_argument("--data-dir", type=Path, help="pasta de dados (padrão: ./data)")
     parser.add_argument("--output-dir", type=Path, help="pasta de saída (padrão: ./outputs/etapa1)")
-    parser.add_argument("--video", help="nome do arquivo em data/videos (padrão: exercicio.mp4)")
+    parser.add_argument("--video", help="nome do arquivo em data/videos (padrão: exercicio2.mp4)")
     parser.add_argument("--no-show", action="store_true", help="não abrir a janela com o vídeo ao vivo")
     parser.add_argument("--no-video", action="store_true", help="não gerar o vídeo anotado")
     parser.add_argument("--replay-delay", type=float, default=0.0, help="segundos entre alertas")

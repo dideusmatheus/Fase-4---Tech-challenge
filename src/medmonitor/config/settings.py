@@ -160,23 +160,22 @@ class ExerciseSpec:
     kind: str  # "dynamic" (repetições com flexão/extensão) ou "static" (joelho deve ficar estendido)
     flexion_target_deg: float | None = None  # no pico de flexão o ângulo deve ser <= este valor
     extension_target_deg: float | None = None  # na extensão o ângulo deve ser >= este valor
+    side: str | None = None  # força a perna analisada ("esquerda"/"direita"); None = a mais visível
 
 
-# Trechos conforme docs/video_exploracao.md (tempos aproximados, margem de ~2 s). O trecho B começa
-# em 153 s, e não em 143 s: antes disso a paciente ainda está posicionando a toalha (validado nos quadros).
+# Trechos conforme docs/video_exploracao.md (tempos aproximados), validados nos quadros do vídeo.
 DEFAULT_EXERCISES: tuple[ExerciseSpec, ...] = (
-    ExerciseSpec("A", "Flexão do joelho deitada (calcanhar deslizando)", 75, 115, "dynamic",
-                 flexion_target_deg=110, extension_target_deg=165),
-    ExerciseSpec("B", "Pressão do joelho contra a toalha e elevação da perna", 153, 190, "static",
-                 extension_target_deg=165),
-    ExerciseSpec("C", "Extensão do joelho sentada", 190, 216, "dynamic",
-                 flexion_target_deg=110, extension_target_deg=160),
+    ExerciseSpec("A", "Agachamento na cadeira", 106, 166, "dynamic",
+                 flexion_target_deg=100, extension_target_deg=160),
+    # perna fixada: as duas aparecem por inteiro e a de apoio fica dobrada
+    ExerciseSpec("B", "Elevação da perna estendida", 600, 656, "static",
+                 extension_target_deg=160, side="esquerda"),
 )
 
 
 @dataclass(frozen=True)
 class VideoConfig:
-    video_name: str = "exercicio.mp4"
+    video_name: str = "exercicio2.mp4"
     patient_id: int = 9_000_001  # paciente de demonstração (simulado), usado nos alertas
     # Instante simulado em que a sessão de fisioterapia começa: o vídeo não traz data real.
     recording_start: pd.Timestamp = pd.Timestamp("2026-01-15 10:00:00")
@@ -189,9 +188,12 @@ class VideoConfig:
     )
     frame_stride: int = 2  # analisa 1 a cada N quadros (25 fps -> 12,5 fps)
     min_visibility: float = 0.5  # pontos abaixo disso são considerados não detectados
-    # Pontos além desta fração da imagem (para fora do quadro) são descartados. Em C o tornozelo passa
-    # ~9% da altura quando o joelho dobra: o modelo extrapola e o ângulo é aproximado, mas utilizável.
+    # Pontos além desta fração da imagem (para fora do quadro) são descartados; perto da borda o modelo
+    # extrapola e o ângulo é aproximado, mas utilizável.
     out_of_frame_margin: float = 0.15
+    # Corte de câmera: diferença média entre quadros (0-255). Movimento fica abaixo de 7; cortes, acima de 20.
+    cut_threshold: float = 15.0
+    cut_jump_deg: float = 20.0  # salto do ângulo num corte que invalida a repetição
     min_brightness: float = 100.0  # quadros mais escuros (fade/corte; normal ~165) não são analisados
     smoothing_window: int = 5  # janela (em amostras) da mediana que suaviza o ângulo
     # repetições e pausas

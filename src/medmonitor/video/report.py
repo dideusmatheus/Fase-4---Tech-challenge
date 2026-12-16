@@ -23,7 +23,7 @@ from medmonitor.video.reader import VideoInfo  # noqa: E402
 from medmonitor.video.results import ExerciseResult  # noqa: E402
 
 SOURCE = (
-    'CUHNHS, "Early knee exercises - part 1" (YouTube, id AmpUL3sOz5g, 2020). '
+    'Tone and Tighten, "BEST Knee Strengthening Exercises for Beginners" (YouTube, id rsSV_lqbEVo, 2026). '
     "Licença padrão do YouTube: uso acadêmico com citação, sem redistribuição do vídeo."
 )
 _SEVERITY_COLOR = {
@@ -31,7 +31,8 @@ _SEVERITY_COLOR = {
 }
 
 LIMITATIONS = [
-    "Só uma perna aparece por inteiro (vídeo de lado): a simetria entre pernas não é calculável.",
+    "Uma perna é analisada por vez (vista de lado): a simetria entre pernas não é calculada.",
+    "O vídeo é editado: repetições cortadas por mudança de câmera são descartadas da contagem.",
     "O ângulo é medido em 2D (plano da imagem); rotações da perna fora do plano subestimam a flexão.",
     "YOLOv8 usa classes COCO: detecta pessoas e móveis, mas não instrumentos cirúrgicos nem a "
     "'área crítica' de um centro cirúrgico; aqui ele confirma a presença do paciente em cena.",

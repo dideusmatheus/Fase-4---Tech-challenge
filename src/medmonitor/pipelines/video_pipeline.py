@@ -77,10 +77,12 @@ class VideoAnalysisPipeline:
         poses_by_exercise = {}
         with self._stages.stage("🦴", "POSE", f"Localiza quadril, joelho e tornozelo (1 a cada {cfg.frame_stride} quadros)"):
             print("   🦴 Estimando a pose em cada exercício...")
-            with quiet_native_stderr(), PoseEstimator(
-                pose_model, cfg.min_visibility, cfg.min_brightness, cfg.out_of_frame_margin
-            ) as estimator:
-                for spec in cfg.exercises:
+            for spec in cfg.exercises:
+                # um estimador por exercício: o rastreamento não atravessa o salto entre trechos
+                with quiet_native_stderr(), PoseEstimator(
+                    pose_model, cfg.min_visibility, cfg.min_brightness, cfg.out_of_frame_margin,
+                    cfg.cut_threshold,
+                ) as estimator:
                     poses = poses_by_exercise[spec.key] = []
                     for frame in iter_frames(video_path, spec.start_s, spec.end_s, cfg.frame_stride):
                         poses.append(estimator.estimate(frame))
@@ -92,8 +94,10 @@ class VideoAnalysisPipeline:
         with self._stages.stage("📐", "ÂNGULOS E REPETIÇÕES", "Ângulo do joelho, repetições e pausas de cada exercício"):
             for spec in cfg.exercises:
                 poses = poses_by_exercise[spec.key]
-                side = choose_side(poses, cfg.min_visibility)
-                series = build_angle_series(poses, side, cfg.min_visibility, cfg.smoothing_window)
+                side = spec.side or choose_side(poses, cfg.min_visibility)
+                series = build_angle_series(
+                    poses, side, cfg.min_visibility, cfg.smoothing_window, cfg.cut_jump_deg
+                )
                 # exercício estático não tem repetições nem pausas: o joelho deve só ficar estendido
                 dynamic = spec.kind == "dynamic"
                 repetitions = detect_repetitions(series, cfg.min_rep_amplitude_deg) if dynamic else []
@@ -104,13 +108,15 @@ class VideoAnalysisPipeline:
 
         with self._stages.stage("🧍", "CENA (YOLOv8)", "Confirma a presença do paciente e os objetos do ambiente"):
             detector = ObjectDetector(s.paths.models_dir / cfg.yolo_model, cfg.yolo_confidence)
-            first, last = cfg.exercises[0].start_s, cfg.exercises[-1].end_s
             stride = max(1, round(cfg.yolo_stride_seconds * info.fps))
-            samples = []
-            for frame in iter_frames(video_path, first, last, stride):
-                samples.append(detector.detect(frame))
-                viewer.show(draw_detections(frame.image, samples[-1], frame.time_s))
-            absences = find_absences(samples, cfg.patient_missing_seconds)
+            samples, absences = [], []
+            for spec in cfg.exercises:  # só os trechos de exercício; o resto do vídeo não é a sessão
+                segment = []
+                for frame in iter_frames(video_path, spec.start_s, spec.end_s, stride):
+                    segment.append(detector.detect(frame))
+                    viewer.show(draw_detections(frame.image, segment[-1], frame.time_s))
+                absences += find_absences(segment, cfg.patient_missing_seconds)
+                samples += segment
             scene = summarize_scene(samples)
             row("Amostras analisadas", f"{fmt(scene['amostras'])} (1 por segundo)")
             row("Paciente em cena", f"{scene['amostras_com_pessoa']}/{scene['amostras']} amostras | {len(absences)} ausências")

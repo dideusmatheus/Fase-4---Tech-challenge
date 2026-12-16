@@ -31,6 +31,7 @@ class PoseFrame:
     index: int
     time_s: float
     landmarks: np.ndarray | None  # None quando nenhuma pessoa foi detectada
+    cut: bool = False  # True no primeiro quadro depois de um corte de câmera
 
 
 def mask_out_of_frame(landmarks: np.ndarray, width: int, height: int, margin: float = 0.0) -> np.ndarray:
@@ -64,7 +65,7 @@ class PoseEstimator:
 
     def __init__(
         self, model_path: Path, min_confidence: float = 0.5, min_brightness: float = 0.0,
-        out_of_frame_margin: float = 0.0,
+        out_of_frame_margin: float = 0.0, cut_threshold: float = 0.0,
     ):
         options = vision.PoseLandmarkerOptions(
             base_options=mp_python.BaseOptions(model_asset_path=str(model_path)),
@@ -78,6 +79,8 @@ class PoseEstimator:
         self._last_timestamp_ms = -1
         self._min_brightness = min_brightness
         self._margin = out_of_frame_margin
+        self._cut_threshold = cut_threshold
+        self._previous: np.ndarray | None = None
 
     def __enter__(self) -> PoseEstimator:
         return self
@@ -88,22 +91,32 @@ class PoseEstimator:
     def close(self) -> None:
         self._landmarker.close()
 
+    def _is_cut(self, gray: np.ndarray) -> bool:
+        """Compara miniaturas em cinza: uma mudança brusca da imagem inteira é um corte."""
+        small = cv2.resize(gray, (64, 36)).astype(float)
+        previous, self._previous = self._previous, small
+        if not self._cut_threshold or previous is None:
+            return False
+        return float(np.abs(small - previous).mean()) > self._cut_threshold
+
     def estimate(self, frame: Frame) -> PoseFrame:
-        if self._min_brightness and cv2.cvtColor(frame.image, cv2.COLOR_BGR2GRAY).mean() < self._min_brightness:
-            return PoseFrame(frame.index, frame.time_s, None)  # fade/corte: a pose sairia errada
+        gray = cv2.cvtColor(frame.image, cv2.COLOR_BGR2GRAY)
+        cut = self._is_cut(gray)
+        if self._min_brightness and gray.mean() < self._min_brightness:
+            return PoseFrame(frame.index, frame.time_s, None, cut)  # fade: a pose sairia errada
         rgb = cv2.cvtColor(frame.image, cv2.COLOR_BGR2RGB)
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
         timestamp_ms = max(int(frame.time_s * 1000), self._last_timestamp_ms + 1)
         self._last_timestamp_ms = timestamp_ms
         result = self._landmarker.detect_for_video(image, timestamp_ms)
         if not result.pose_landmarks:
-            return PoseFrame(frame.index, frame.time_s, None)
+            return PoseFrame(frame.index, frame.time_s, None, cut)
         height, width = frame.image.shape[:2]
         points = result.pose_landmarks[0]
         landmarks = np.array(
             [[p.x * width, p.y * height, p.visibility] for p in points], dtype=float
         )
-        return PoseFrame(frame.index, frame.time_s, mask_out_of_frame(landmarks, width, height, self._margin))
+        return PoseFrame(frame.index, frame.time_s, mask_out_of_frame(landmarks, width, height, self._margin), cut)
 
     def estimate_all(self, frames: Iterable[Frame]) -> Iterator[PoseFrame]:
         for frame in frames:

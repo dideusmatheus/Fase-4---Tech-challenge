@@ -65,19 +65,43 @@ def test_shallow_flexion_generates_alert():
     assert any(a.event.kind == "low_flexion" for a in result.alerts)
 
 
-REAL_VIDEO = PROJECT_ROOT / "data" / "videos" / "exercicio.mp4"
+def test_camera_cut_discards_the_repetition_it_interrupts():
+    angles = _cycles([60, 60, 60])
+    cut_at = 8 + 25 + 5  # no início da subida da 1ª repetição
+    angles[cut_at : cut_at + 10] = 170  # o corte salta direto para a perna esticada
+    poses = _poses(angles)
+    poses[cut_at] = PoseFrame(poses[cut_at].index, poses[cut_at].time_s, poses[cut_at].landmarks, cut=True)
+    series = build_angle_series(poses, "direita")
+    assert len(series.jumps_s) == 1
+    assert len(detect_repetitions(series, 35)) < len(detect_repetitions(build_angle_series(_poses(angles), "direita"), 35))
+
+
+def test_camera_cut_without_angle_jump_keeps_repetitions():
+    poses = _poses(_cycles([60, 60, 60]))
+    poses[4] = PoseFrame(poses[4].index, poses[4].time_s, poses[4].landmarks, cut=True)
+    series = build_angle_series(poses, "direita")
+    assert series.jumps_s == () and len(detect_repetitions(series, 35)) == 3
+
+
+REAL_VIDEO = PROJECT_ROOT / "data" / "videos" / Settings().video.video_name
 REAL_MODEL = PROJECT_ROOT / "data" / "models" / "pose_landmarker_full.task"
 
 
 @pytest.mark.skipif(not (REAL_VIDEO.exists() and REAL_MODEL.exists()), reason="vídeo/modelo local ausente")
-def test_real_video_exercise_a_has_about_six_repetitions():
+def test_real_video_squat_has_twelve_repetitions():
     from medmonitor.video.pose import PoseEstimator
     from medmonitor.video.reader import iter_frames
 
     cfg = Settings().video
-    with PoseEstimator(REAL_MODEL, cfg.min_visibility, cfg.min_brightness, cfg.out_of_frame_margin) as estimator:
-        poses = list(estimator.estimate_all(iter_frames(REAL_VIDEO, 75, 115, cfg.frame_stride)))
-    series = build_angle_series(poses, choose_side(poses, cfg.min_visibility), cfg.min_visibility, cfg.smoothing_window)
+    squat = cfg.exercises[0]
+    with PoseEstimator(
+        REAL_MODEL, cfg.min_visibility, cfg.min_brightness, cfg.out_of_frame_margin, cfg.cut_threshold
+    ) as estimator:
+        frames = iter_frames(REAL_VIDEO, squat.start_s, squat.end_s, cfg.frame_stride)
+        poses = list(estimator.estimate_all(frames))
+    series = build_angle_series(
+        poses, choose_side(poses, cfg.min_visibility), cfg.min_visibility, cfg.smoothing_window, cfg.cut_jump_deg
+    )
     reps = detect_repetitions(series, cfg.min_rep_amplitude_deg)
-    assert len(reps) == 6
-    assert all(r.extension_deg > 165 and r.flexion_deg < 110 for r in reps)
+    assert len(reps) == 12
+    assert all(r.extension_deg >= squat.extension_target_deg and r.flexion_deg <= squat.flexion_target_deg for r in reps)
