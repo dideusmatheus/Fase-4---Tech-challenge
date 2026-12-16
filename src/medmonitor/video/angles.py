@@ -1,4 +1,4 @@
-"""Ângulo do joelho (quadril-joelho-tornozelo), suavização e velocidade angular."""
+"""Ângulo do joelho ou do quadril, suavização e velocidade angular."""
 
 from __future__ import annotations
 
@@ -8,12 +8,12 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from medmonitor.video.pose import LEG_JOINTS, PoseFrame
+from medmonitor.video.pose import JOINTS, LEG_JOINTS, PoseFrame
 
 
 @dataclass(frozen=True)
 class AngleSeries:
-    """Série temporal do ângulo do joelho. NaN = perna não visível naquele quadro."""
+    """Série temporal do ângulo de uma articulação. NaN = pontos não visíveis no quadro."""
 
     side: str
     times_s: np.ndarray
@@ -40,9 +40,11 @@ def joint_angle(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float:
     return float(np.degrees(np.arccos(cosine)))
 
 
-def leg_visibility(poses: Sequence[PoseFrame], side: str, min_visibility: float) -> float:
-    """Fração dos quadros em que quadril, joelho e tornozelo do lado estão visíveis."""
-    joints = list(LEG_JOINTS[side])
+def leg_visibility(
+    poses: Sequence[PoseFrame], side: str, min_visibility: float, joint: str = "knee"
+) -> float:
+    """Fração dos quadros em que os três pontos do ângulo estão visíveis naquele lado."""
+    joints = list(JOINTS[joint][side])
     visible = [
         p.landmarks is not None and bool(np.all(p.landmarks[joints, 2] >= min_visibility))
         for p in poses
@@ -50,23 +52,23 @@ def leg_visibility(poses: Sequence[PoseFrame], side: str, min_visibility: float)
     return float(np.mean(visible)) if visible else 0.0
 
 
-def choose_side(poses: Sequence[PoseFrame], min_visibility: float) -> str:
+def choose_side(poses: Sequence[PoseFrame], min_visibility: float, joint: str = "knee") -> str:
     """Escolhe a perna mais visível (no vídeo de lado, só uma aparece por inteiro)."""
-    return max(LEG_JOINTS, key=lambda side: leg_visibility(poses, side, min_visibility))
+    return max(LEG_JOINTS, key=lambda side: leg_visibility(poses, side, min_visibility, joint))
 
 
 def build_angle_series(
     poses: Sequence[PoseFrame], side: str, min_visibility: float = 0.5, smoothing_window: int = 5,
-    cut_jump_deg: float = 20.0,
+    cut_jump_deg: float = 20.0, joint: str = "knee",
 ) -> AngleSeries:
-    hip, knee, ankle = LEG_JOINTS[side]
+    first, middle, last = JOINTS[joint][side]
     times = np.array([p.time_s for p in poses], dtype=float)
     raw = np.full(len(poses), np.nan)
     for i, pose in enumerate(poses):
-        if pose.landmarks is None or np.any(pose.landmarks[[hip, knee, ankle], 2] < min_visibility):
+        if pose.landmarks is None or np.any(pose.landmarks[[first, middle, last], 2] < min_visibility):
             continue
         xy = pose.landmarks[:, :2]
-        raw[i] = joint_angle(xy[hip], xy[knee], xy[ankle])
+        raw[i] = joint_angle(xy[first], xy[middle], xy[last])
 
     median = pd.Series(raw).rolling(smoothing_window, center=True, min_periods=1).median()
     smooth = np.where(np.isnan(raw), np.nan, median.to_numpy())  # não inventa ângulo sem perna visível

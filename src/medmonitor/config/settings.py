@@ -148,9 +148,9 @@ class MovementConfig:
 # ---------------------------------------------------------------------------- vídeo
 @dataclass(frozen=True)
 class ExerciseSpec:
-    """Um exercício dentro do vídeo e o padrão esperado para o ângulo do joelho.
+    """Um exercício dentro do vídeo e o padrão esperado para o ângulo da articulação.
 
-    O ângulo é o interno quadril-joelho-tornozelo: ~180 graus = joelho estendido, ~90 = flexionado.
+    Joelho: quadril-joelho-tornozelo. Quadril: ombro-quadril-joelho. ~180 graus = estendido.
     """
 
     key: str
@@ -161,15 +161,27 @@ class ExerciseSpec:
     flexion_target_deg: float | None = None  # no pico de flexão o ângulo deve ser <= este valor
     extension_target_deg: float | None = None  # na extensão o ângulo deve ser >= este valor
     side: str | None = None  # força a perna analisada ("esquerda"/"direita"); None = a mais visível
+    joint: str = "knee"  # articulação avaliada pelas regras: "knee" ou "hip"
+    count_joint: str | None = None  # articulação que conta repetições, se diferente da avaliada
+    rep_at: str = "flexion"  # a repetição é contada no pico de "flexion" ou de "extension"
+    min_amplitude_deg: float | None = None  # None = VideoConfig.min_rep_amplitude_deg
 
 
 # Trechos conforme docs/video_exploracao.md (tempos aproximados), validados nos quadros do vídeo.
+# A perna é fixada em todos para o contador ao vivo e o resultado final usarem o mesmo lado.
 DEFAULT_EXERCISES: tuple[ExerciseSpec, ...] = (
     ExerciseSpec("A", "Agachamento na cadeira", 106, 166, "dynamic",
-                 flexion_target_deg=100, extension_target_deg=160),
-    # perna fixada: as duas aparecem por inteiro e a de apoio fica dobrada
-    ExerciseSpec("B", "Elevação da perna estendida", 600, 656, "static",
-                 extension_target_deg=160, side="esquerda"),
+                 flexion_target_deg=100, extension_target_deg=160, side="esquerda"),
+    # quem se move é o quadril da perna de apoio; a outra vai para trás alinhada ao tronco
+    ExerciseSpec("B", "Levantamento terra em uma perna", 316, 377, "dynamic",
+                 flexion_target_deg=130, extension_target_deg=150, side="esquerda", joint="hip"),
+    # até 420 s são as duas pernas; cada subida do quadril conta uma repetição
+    ExerciseSpec("C", "Ponte de glúteos", 390, 420, "dynamic",
+                 flexion_target_deg=145, extension_target_deg=160, side="esquerda", joint="hip",
+                 rep_at="extension", min_amplitude_deg=25),
+    # o joelho deve ficar estendido; as elevações são contadas pelo quadril
+    ExerciseSpec("D", "Elevação da perna estendida", 600, 656, "static",
+                 extension_target_deg=160, side="esquerda", count_joint="hip", min_amplitude_deg=25),
 )
 
 

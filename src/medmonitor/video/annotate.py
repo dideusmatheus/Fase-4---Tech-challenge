@@ -1,4 +1,4 @@
-"""Gera o vídeo anotado: perna, ângulo do joelho, repetição atual e desvios."""
+"""Gera o vídeo anotado: articulação, ângulo, contador de repetições e desvios."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import numpy as np
 from medmonitor.config.settings import ExerciseSpec
 from medmonitor.video.angles import joint_angle
 from medmonitor.video.objects import SceneSample
-from medmonitor.video.pose import LEG_JOINTS, PoseFrame
+from medmonitor.video.pose import JOINT_NAMES, JOINTS, PoseFrame
 from medmonitor.video.reader import iter_frames, read_info
 from medmonitor.video.results import ExerciseResult
 
@@ -62,22 +62,31 @@ def _draw(image: np.ndarray, time_s: float, result: ExerciseResult, pose) -> np.
 
     angle = _angle_at(result, time_s)
     if pose is not None and pose.landmarks is not None:
-        _draw_leg(canvas, pose.landmarks, result.side, angle, color)
+        _draw_joint(canvas, pose.landmarks, JOINTS[result.spec.joint][result.side], angle, color)
 
     done = sum(1 for r in result.repetitions if r.bottom_s <= time_s)
-    header = f"Exercicio {result.spec.key} | {_ascii(result.spec.label)}"
-    if result.spec.kind == "dynamic":
-        header += f" | repeticao {done}/{len(result.repetitions)}"
-    _banner(canvas, header, 0, DARK)
+    _banner(canvas, f"Exercicio {result.spec.key} | {_ascii(result.spec.label)}", 0, DARK)
+    if result.spec.kind == "dynamic" or result.spec.count_joint:
+        _counter(canvas, done)
     if active:
         worst = max(active, key=lambda d: d.severity)
         _banner(canvas, f"{worst.severity.label}: {_ascii(worst.description)}", canvas.shape[0] - 48, RED)
     return canvas
 
 
-def _draw_leg(canvas: np.ndarray, landmarks: np.ndarray, side: str, angle: float | None, color) -> None:
-    hip, knee, ankle = (landmarks[j, :2] for j in LEG_JOINTS[side])
-    points = [tuple(int(v) for v in p) for p in (hip, knee, ankle)]
+def _counter(canvas: np.ndarray, count: int) -> None:
+    """Caixa grande com o número de repetições, no canto superior direito."""
+    right = canvas.shape[1] - 16
+    cv2.rectangle(canvas, (right - 230, 64), (right, 214), DARK, -1)
+    cv2.rectangle(canvas, (right - 230, 64), (right, 214), GREEN, 4)
+    cv2.putText(canvas, "REPETICOES", (right - 208, 98), FONT, 0.9, WHITE, 2, cv2.LINE_AA)
+    text = str(count)
+    (width, _), _ = cv2.getTextSize(text, FONT, 3.0, 6)
+    cv2.putText(canvas, text, (right - 115 - width // 2, 190), FONT, 3.0, GREEN, 6, cv2.LINE_AA)
+
+
+def _draw_joint(canvas: np.ndarray, landmarks: np.ndarray, joints, angle: float | None, color) -> None:
+    points = [tuple(int(v) for v in landmarks[j, :2]) for j in joints]
     cv2.polylines(canvas, [np.array(points)], False, color, 6, cv2.LINE_AA)
     for point in points:
         cv2.circle(canvas, point, 10, WHITE, -1, cv2.LINE_AA)
@@ -88,22 +97,26 @@ def _draw_leg(canvas: np.ndarray, landmarks: np.ndarray, side: str, angle: float
         cv2.putText(canvas, f"{angle:.0f} graus", origin, FONT, 1.1, WHITE, 2, cv2.LINE_AA)
 
 
-def draw_live(image: np.ndarray, pose: PoseFrame, spec: ExerciseSpec, min_visibility: float) -> np.ndarray:
-    """Quadro ao vivo da etapa de pose: perna mais visível e ângulo bruto, sem esperar a análise."""
+def draw_live(
+    image: np.ndarray, pose: PoseFrame, spec: ExerciseSpec, min_visibility: float, count: int | None = None
+) -> np.ndarray:
+    """Quadro ao vivo da etapa de pose: articulação, ângulo bruto e contador parcial."""
     canvas = image.copy()
     status = "pessoa nao detectada"
     if pose.landmarks is not None:
-        side = spec.side or max(LEG_JOINTS, key=lambda name: pose.landmarks[list(LEG_JOINTS[name]), 2].mean())
-        joints = list(LEG_JOINTS[side])
+        sides = JOINTS[spec.joint]
+        side = spec.side or max(sides, key=lambda name: pose.landmarks[list(sides[name]), 2].mean())
+        joints = list(sides[side])
         if np.all(pose.landmarks[joints, 2] >= min_visibility):
-            hip, knee, ankle = (pose.landmarks[j, :2] for j in joints)
-            angle = joint_angle(hip, knee, ankle)
-            _draw_leg(canvas, pose.landmarks, side, angle, GREEN)
-            status = f"joelho {side}: {angle:.0f} graus"
+            angle = joint_angle(*(pose.landmarks[j, :2] for j in joints))
+            _draw_joint(canvas, pose.landmarks, joints, angle, GREEN)
+            status = f"{JOINT_NAMES[spec.joint]} {side}: {angle:.0f} graus"
         else:
             status = "perna fora de vista"
     _banner(canvas, f"Exercicio {spec.key} | {_ascii(spec.label)}", 0, DARK)
     _banner(canvas, f"POSE ao vivo | {pose.time_s:6.1f} s | {status}", canvas.shape[0] - 48, DARK)
+    if count is not None:
+        _counter(canvas, count)
     return canvas
 
 

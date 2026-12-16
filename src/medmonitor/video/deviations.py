@@ -11,6 +11,7 @@ from medmonitor.config.settings import ExerciseSpec, VideoConfig
 from medmonitor.core.models import Severity
 from medmonitor.video.angles import AngleSeries
 from medmonitor.video.objects import Absence
+from medmonitor.video.pose import JOINT_NAMES
 from medmonitor.video.repetitions import Pause, Repetition
 
 
@@ -179,7 +180,7 @@ def _long_pauses(spec: ExerciseSpec, pauses: list[Pause], config: VideoConfig) -
                 severity=Severity.HIGH if pause.duration_s > 2 * limit else Severity.MEDIUM,
                 score=pause.duration_s / limit,
                 description=(
-                    f"Exercício {spec.key}: pausa de {pause.duration_s:.0f} s com o joelho parado "
+                    f"Exercício {spec.key}: pausa de {pause.duration_s:.0f} s com o {JOINT_NAMES[spec.joint]} parado "
                     f"em {pause.angle_deg:.0f}° (limite {limit:.0f} s)"
                 ),
                 evidence={"duracao_s": round(pause.duration_s, 1), "angulo_deg": round(pause.angle_deg, 1)},

@@ -19,6 +19,7 @@ from medmonitor.alerts.engine import AlertBuildResult  # noqa: E402
 from medmonitor.config.settings import VideoConfig  # noqa: E402
 from medmonitor.core.models import AnomalyEvent, Severity  # noqa: E402
 from medmonitor.video.deviations import Deviation  # noqa: E402
+from medmonitor.video.pose import JOINT_NAMES  # noqa: E402
 from medmonitor.video.reader import VideoInfo  # noqa: E402
 from medmonitor.video.results import ExerciseResult  # noqa: E402
 
@@ -59,16 +60,20 @@ def plot_angles(results: list[ExerciseResult], output_path: Path) -> Path:
     fig, axes = plt.subplots(len(results), 1, figsize=(11, 3.2 * len(results)), squeeze=False)
     for ax, result in zip(axes[:, 0], results, strict=True):
         s, spec = result.series, result.spec
-        ax.plot(s.times_s, s.angle_deg, color="#1f77b4", lw=1.6, label="ângulo do joelho")
+        ax.plot(s.times_s, s.angle_deg, color="#1f77b4", lw=1.6, label=f"ângulo do {JOINT_NAMES[spec.joint]}")
         if spec.extension_target_deg:
             ax.axhline(spec.extension_target_deg, color="#2e7d32", ls="--", lw=1, label="extensão alvo")
         if spec.flexion_target_deg:
             ax.axhline(spec.flexion_target_deg, color="#6a1b9a", ls="--", lw=1, label="flexão alvo")
         for rep in result.repetitions:
-            ax.plot(rep.bottom_s, rep.flexion_deg, "v", color="#6a1b9a", ms=6)
+            if spec.count_joint:  # contagem em outra articulação: só marca o instante
+                ax.axvline(rep.bottom_s, color="#6a1b9a", lw=0.8, alpha=0.5)
+            else:
+                peak = rep.extension_deg if spec.rep_at == "extension" else rep.flexion_deg
+                ax.plot(rep.bottom_s, peak, "o", color="#6a1b9a", ms=5)
         for dev in result.deviations:
             ax.axvspan(dev.start_s, dev.end_s, color=_SEVERITY_COLOR[dev.severity], alpha=0.35)
-        ax.set_title(f"Exercício {spec.key} - {spec.label} (perna {result.side})", fontsize=10)
+        ax.set_title(f"Exercício {spec.key} - {spec.label} (lado {result.side}, {len(result.repetitions)} repetições)", fontsize=10)
         ax.set_ylabel("graus")
         ax.set_ylim(0, 200)
         ax.grid(alpha=0.25)
@@ -91,6 +96,7 @@ def build_summary(
         exercises.append({
             "exercicio": r.spec.key, "descricao": r.spec.label, "tipo": r.spec.kind,
             "trecho_s": [r.spec.start_s, r.spec.end_s], "perna": r.side,
+            "articulacao": JOINT_NAMES[r.spec.joint],
             "quadros_analisados": len(r.poses), "fracao_angulo_valido": round(r.series.valid_fraction, 3),
             "repeticoes": len(r.repetitions),
             "amplitude_media_deg": round(float(np.mean(amplitudes)), 1) if amplitudes else None,
@@ -148,8 +154,8 @@ def _render(summary, results, alert_result, plot_path, annotated_path) -> str:
         f"- Processamento: {summary['tempo_de_processamento_s']} s em CPU\n",
         "## 2. Método\n",
         "1. **MediaPipe Pose Landmarker** extrai 33 pontos do corpo por quadro (1 a cada 2).",
-        "2. O **ângulo do joelho** (quadril-joelho-tornozelo, 180° = esticado) da perna mais visível é "
-        "suavizado por mediana móvel e derivado para a velocidade angular.",
+        "2. O **ângulo do joelho** (quadril-joelho-tornozelo) ou **do quadril** (ombro-quadril-joelho), conforme o "
+        "exercício (180° = estendido), é suavizado por mediana móvel e derivado para a velocidade angular.",
         "3. Picos e vales do ângulo definem as **repetições**; trechos parados definem as **pausas**.",
         "4. **Regras** comparam com o padrão esperado de cada exercício e geram desvios: flexão ou extensão "
         "fora do alvo, movimento brusco, pausa longa, fadiga, perda de extensão (estático) e paciente fora de cena.",
@@ -157,8 +163,8 @@ def _render(summary, results, alert_result, plot_path, annotated_path) -> str:
         "6. Os desvios viram `AnomalyEvent` (modalidade `video`) e passam pelo mesmo motor de alertas da Etapa 3.\n",
         "## 3. Resultado por exercício\n",
         _table(
-            ["Ex.", "Tipo", "Perna", "Repetições", "Amplitude média", "Flexão mín.", "Extensão máx.", "Pausas", "Desvios"],
-            [[e["exercicio"], e["tipo"], e["perna"], e["repeticoes"],
+            ["Ex.", "Tipo", "Lado", "Articulação", "Repetições", "Amplitude média", "Ângulo mín.", "Ângulo máx.", "Pausas", "Desvios"],
+            [[e["exercicio"], e["tipo"], e["perna"], e["articulacao"], e["repeticoes"],
               f"{e['amplitude_media_deg']}°" if e["amplitude_media_deg"] is not None else "-",
               f"{e['flexao_minima_deg']}°", f"{e['extensao_maxima_deg']}°", e["pausas"], e["desvios"]]
              for e in summary["exercicios"]],
@@ -171,8 +177,8 @@ def _render(summary, results, alert_result, plot_path, annotated_path) -> str:
                 [[x.number, f"{x.start_s:.1f}", f"{x.flexion_deg:.0f}°", f"{x.extension_deg:.0f}°",
                   f"{x.amplitude_deg:.0f}°", f"{x.peak_velocity_deg_s:.0f}°/s"] for x in r.repetitions])]
     if plot_path:
-        out += ["\n## 4. Ângulo do joelho ao longo do tempo\n", f"![ângulos]({plot_path.name})\n",
-                "_Faixas coloridas = desvios; triângulos = flexão máxima de cada repetição._"]
+        out += ["\n## 4. Ângulos ao longo do tempo\n", f"![ângulos]({plot_path.name})\n",
+                "_Faixas coloridas = desvios; pontos ou linhas roxas = cada repetição contada._"]
     deviations = sorted((d for r in results for d in r.deviations), key=lambda d: d.start_s)
     out += ["\n## 5. Desvios detectados\n"]
     out += [_table(["Ex.", "Tempo (s)", "Severidade", "Descrição"],

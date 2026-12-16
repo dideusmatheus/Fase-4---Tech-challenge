@@ -15,19 +15,19 @@ from medmonitor.config.settings import Settings
 from medmonitor.core.formatting import SEVERITY_ICON, fmt
 from medmonitor.core.models import AnomalyEvent, Severity
 from medmonitor.pipelines.console import StageTracker, banner, quiet_native_stderr, relative, row
-from medmonitor.video.angles import build_angle_series, choose_side
+from medmonitor.video.analysis import analyze_exercise, find_repetitions
 from medmonitor.video.annotate import draw_detections, draw_live, write_annotated_video
-from medmonitor.video.deviations import Deviation, evaluate_exercise, evaluate_scene
+from medmonitor.video.deviations import Deviation, evaluate_scene
 from medmonitor.video.events import to_events
 from medmonitor.video.objects import ObjectDetector, find_absences, summarize_scene
-from medmonitor.video.pose import PoseEstimator, ensure_model
+from medmonitor.video.pose import JOINT_NAMES, PoseEstimator, ensure_model
 from medmonitor.video.reader import iter_frames, read_info
-from medmonitor.video.repetitions import detect_pauses, detect_repetitions
 from medmonitor.video.viewer import LiveViewer
 from medmonitor.video.report import build_summary, plot_angles, write_video_outputs
 from medmonitor.video.results import ExerciseResult
 
 TOTAL_STAGES = 8
+LIVE_COUNT_EVERY = 6  # quadros entre recontagens ao vivo (~0,5 s); recontar sempre dobra o tempo
 _OUTPUT_LABEL = {
     "report": "📄 Relatório técnico (abra este)",
     "desvios": "📊 Desvios (CSV)",
@@ -69,11 +69,12 @@ class VideoAnalysisPipeline:
             pose_model, downloaded = ensure_model(s.paths.models_dir / cfg.pose_model_name, cfg.pose_model_url)
             row("Vídeo", f"{relative(video_path)} ({info.width}x{info.height}, {info.fps:.0f} fps, {info.duration_s:.0f} s)")
             row("Modelo de pose", f"{pose_model.name} ({'baixado agora' if downloaded else 'já disponível'})")
+            # carregado antes de abrir a janela: a carga leva segundos e a deixaria sem responder
+            detector = ObjectDetector(s.paths.models_dir / cfg.yolo_model, cfg.yolo_confidence)
+            row("Modelo de objetos", cfg.yolo_model)
             row("Exercícios a analisar", ", ".join(f"{e.key} ({e.start_s:.0f}-{e.end_s:.0f} s)" for e in cfg.exercises))
 
         viewer = LiveViewer(self.show)
-        if self.show and viewer.error:
-            print(f"   ⚠️  Sem janela de vídeo neste ambiente ({viewer.error}); seguindo sem exibir.")
         poses_by_exercise = {}
         with self._stages.stage("🦴", "POSE", f"Localiza quadril, joelho e tornozelo (1 a cada {cfg.frame_stride} quadros)"):
             print("   🦴 Estimando a pose em cada exercício...")
@@ -84,30 +85,29 @@ class VideoAnalysisPipeline:
                     cfg.cut_threshold,
                 ) as estimator:
                     poses = poses_by_exercise[spec.key] = []
+                    count = 0 if spec.kind == "dynamic" or spec.count_joint else None
                     for frame in iter_frames(video_path, spec.start_s, spec.end_s, cfg.frame_stride):
                         poses.append(estimator.estimate(frame))
-                        viewer.show(draw_live(frame.image, poses[-1], spec, cfg.min_visibility))
+                        if viewer.enabled:
+                            if count is not None and len(poses) % LIVE_COUNT_EVERY == 0:
+                                count = len(find_repetitions(spec, poses, spec.side or "esquerda", cfg))
+                            viewer.show(draw_live(frame.image, poses[-1], spec, cfg.min_visibility, count))
                     found = sum(p.landmarks is not None for p in poses)
                     row(f"Exercício {spec.key}", f"{fmt(len(poses))} quadros | pessoa detectada em {found / len(poses):.0%}")
 
         results: list[ExerciseResult] = []
-        with self._stages.stage("📐", "ÂNGULOS E REPETIÇÕES", "Ângulo do joelho, repetições e pausas de cada exercício"):
+        with self._stages.stage("📐", "ÂNGULOS E REPETIÇÕES", "Ângulos, repetições e pausas de cada exercício"):
             for spec in cfg.exercises:
-                poses = poses_by_exercise[spec.key]
-                side = spec.side or choose_side(poses, cfg.min_visibility)
-                series = build_angle_series(
-                    poses, side, cfg.min_visibility, cfg.smoothing_window, cfg.cut_jump_deg
+                result = analyze_exercise(spec, poses_by_exercise[spec.key], cfg)
+                results.append(result)
+                angles = result.series.angle_deg
+                print(f"   Exercício {spec.key} - {spec.label} (lado {result.side})")
+                print(
+                    f"      🔁 {len(result.repetitions)} repetições | {JOINT_NAMES[spec.joint]} "
+                    f"{np.nanmin(angles):.0f}° a {np.nanmax(angles):.0f}° | {len(result.pauses)} pausas"
                 )
-                # exercício estático não tem repetições nem pausas: o joelho deve só ficar estendido
-                dynamic = spec.kind == "dynamic"
-                repetitions = detect_repetitions(series, cfg.min_rep_amplitude_deg) if dynamic else []
-                pauses = detect_pauses(series, cfg.pause_tolerance_deg, cfg.min_pause_seconds) if dynamic else []
-                results.append(ExerciseResult(spec, side, poses, series, repetitions, pauses, []))
-                detail = f"{len(repetitions)} repetições | {len(pauses)} pausas" if dynamic else "estático"
-                row(f"Exercício {spec.key} (perna {side})", f"{detail} | joelho {np.nanmin(series.angle_deg):.0f}° a {np.nanmax(series.angle_deg):.0f}°")
 
         with self._stages.stage("🧍", "CENA (YOLOv8)", "Confirma a presença do paciente e os objetos do ambiente"):
-            detector = ObjectDetector(s.paths.models_dir / cfg.yolo_model, cfg.yolo_confidence)
             stride = max(1, round(cfg.yolo_stride_seconds * info.fps))
             samples, absences = [], []
             for spec in cfg.exercises:  # só os trechos de exercício; o resto do vídeo não é a sessão
@@ -123,14 +123,10 @@ class VideoAnalysisPipeline:
             row("Objetos vistos", str(scene["objetos"] or "nenhum"))
 
         with self._stages.stage("⚠️ ", "DESVIOS", "Compara com o padrão esperado de cada exercício"):
-            checked = []
             for result in results:
-                devs = evaluate_exercise(result.spec, result.series, result.repetitions, result.pauses, cfg)
-                checked.append(ExerciseResult(**{**result.__dict__, "deviations": devs}))
-                row(f"Exercício {result.spec.key}", f"{len(devs)} desvio(s)")
-                for d in devs:
+                row(f"Exercício {result.spec.key}", f"{len(result.deviations)} desvio(s)")
+                for d in result.deviations:
                     print(f"      {SEVERITY_ICON[d.severity]} {d.start_s:.0f}-{d.end_s:.0f} s  {d.description}")
-            results = checked
             deviations = [d for r in results for d in r.deviations] + evaluate_scene(absences)
             row("Total de desvios", str(len(deviations)))
 

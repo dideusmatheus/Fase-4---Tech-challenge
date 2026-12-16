@@ -22,6 +22,16 @@ LEG_JOINTS = {
     "esquerda": (LEFT_HIP, LEFT_KNEE, LEFT_ANKLE),
     "direita": (RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE),
 }
+LEFT_SHOULDER, RIGHT_SHOULDER = 11, 12
+# pontos que formam cada ângulo (o do meio é a articulação)
+JOINTS = {
+    "knee": LEG_JOINTS,
+    "hip": {
+        "esquerda": (LEFT_SHOULDER, LEFT_HIP, LEFT_KNEE),
+        "direita": (RIGHT_SHOULDER, RIGHT_HIP, RIGHT_KNEE),
+    },
+}
+JOINT_NAMES = {"knee": "joelho", "hip": "quadril"}
 
 
 @dataclass(frozen=True)

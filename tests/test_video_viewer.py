@@ -10,6 +10,20 @@ from medmonitor.video.viewer import LiveViewer
 SPEC = ExerciseSpec("A", "Teste", 0, 5, "dynamic", flexion_target_deg=110, extension_target_deg=165)
 
 
+def test_window_is_only_created_when_there_is_a_frame(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cv2, "imshow", lambda *a: calls.append("imshow"))
+    monkeypatch.setattr(cv2, "waitKey", lambda *a: -1)
+    monkeypatch.setattr(cv2, "destroyWindow", lambda *a: calls.append("destroy"))
+    viewer = LiveViewer(enabled=True)
+    viewer.close()
+    assert calls == []
+    viewer = LiveViewer(enabled=True)
+    viewer.show(np.zeros((72, 128, 3), dtype=np.uint8))
+    viewer.close()
+    assert calls == ["imshow", "destroy"]
+
+
 def _pose(angle_visible=True):
     landmarks = np.zeros((33, 3))
     landmarks[[24, 26, 28]] = [(40, 20, 1), (60, 60, 1), (100, 70, 1)]
